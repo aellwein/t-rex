@@ -9,7 +9,7 @@ The server reads its settings from environment variables. A `.env` file in the w
 | `ISSUER` | yes | | Base URL of the OpenID Connect provider. The server reads its discovery document at startup. |
 | `CLIENT_ID` | yes | | Client id registered at the provider. |
 | `CLIENT_SECRET` | yes | | Client secret registered at the provider. |
-| `COOKIE_SECRET` | yes | | Key that encrypts the session cookie. Use a long random value, and keep it stable across restarts and instances. |
+| `COOKIE_SECRET` | yes | | Key that encrypts the session cookie. Use a long random value of at least 32 bytes, and keep it stable across restarts and instances. |
 | `APP_URL` | no | `http://localhost:8080` | Public address of the app. The login callback is `<APP_URL>/auth/callback`, so it must match the redirect URI registered at the provider. |
 | `DATABASE_URL` | no | unset | `postgres://USER@HOST:PORT/DB` for Postgres, or `sqlite://PATH`. Unset means SQLite at `T_REX_DB_PATH`. |
 | `DATABASE_PASSWORD` | no | unset | Postgres password. Never put it in `DATABASE_URL`: the server refuses that. |

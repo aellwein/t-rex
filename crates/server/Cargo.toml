@@ -12,7 +12,8 @@ anyhow = "1.0.105"
 pretty_env_logger = "0.6.0"
 log = "0.4.35"
 dotenvy = "0.15.7"
-axum-oidc-client = "0.7.0"
+# Fork of the unreleased 0.8.0, which fixes RUSTSEC-2023-0071. Return to crates.io once 0.8.0 is published.
+axum-oidc-client = { git = "https://github.com/aellwein/axum-oidc-client", branch = "feature/v0.8.0" }
 axum = { version = "0.8.9", default-features = false, features = [
     "query",
     "json",
