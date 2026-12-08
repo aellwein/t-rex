@@ -19,9 +19,13 @@ annotations:
   artifacthub.io/maintainers: |
     - name: Alex Ellwein
       email: alex.ellwein@gmail.com
-  artifacthub.io/containsSecurityUpdates: "false"
+  artifacthub.io/containsSecurityUpdates: "true"
   # kinds: added, changed, deprecated, removed, fixed, security.
   artifacthub.io/changes: |
+    - kind: security
+      description: "axum-oidc-client 0.8.0: fixes RUSTSEC-2023-0071 (rsa) and hardens the sign-in"
+    - kind: changed
+      description: "COOKIE_SECRET needs at least 32 bytes, logout requires POST, and users sign in again once"
     - kind: changed
       description: "bump dependencies"
   artifacthub.io/signKey: |
