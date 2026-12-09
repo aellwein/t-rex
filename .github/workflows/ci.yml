@@ -50,7 +50,7 @@ jobs:
 
       # The server build runs `dx bundle` to embed the web app, so the Dioxus CLI must be on the PATH.
       - name: Install Dioxus CLI
-        uses: taiki-e/install-action@b4a0145386adfac90a0e85917a881f5755a52721 # v2.90.15
+        uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
         with:
           tool: dioxus-cli@0.7.10
 
