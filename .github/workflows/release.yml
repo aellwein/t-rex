@@ -167,3 +167,53 @@ jobs:
           sign: true
           signing_key: ${{ steps.gpg.outputs.name }}
           signing_passphrase: ${{ secrets.GPG_PASSPHRASE }}
+
+  # Attaches the signed chart to a GitHub release. The OCI registry keeps the
+  # same chart signed as well; this copy lets the release assets carry a
+  # detached signature. The release is created as a draft, so it is published
+  # by hand, and an existing draft or release for the tag is reused.
+  attach_signed_chart:
+    needs: [check_tag, image_manifest]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Prepare and package the Helm chart
+        env:
+          VERSION: ${{ needs.check_tag.outputs.version }}
+          DIGEST: ${{ needs.image_manifest.outputs.digest }}
+        run: |
+          yq -e -i ".appVersion = \"${VERSION}\" | .version = \"${VERSION}\"" chart/Chart.yaml
+          yq -e -i ".image.hash = \"${DIGEST}\"" chart/values.yaml
+          helm package chart --destination dist
+
+      - name: Import GPG key
+        id: gpg
+        uses: crazy-max/ghaction-import-gpg@a5df6135843fedd691afbe38f541d68ee155b7fb # v7.1.0
+        with:
+          gpg_private_key: ${{ secrets.GPG_PRIVATE_KEY }}
+          passphrase: ${{ secrets.GPG_PASSPHRASE }}
+
+      - name: Sign the chart
+        env:
+          VERSION: ${{ needs.check_tag.outputs.version }}
+          GPG_KEY: ${{ steps.gpg.outputs.name }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: |
+          chart="dist/${CHART_NAME}-${VERSION}.tgz"
+          printf '%s' "${GPG_PASSPHRASE}" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+            --local-user "${GPG_KEY}" --armor --detach-sign --output "${chart}.asc" "${chart}"
+          gpg --batch --verify "${chart}.asc" "${chart}"
+
+      - name: Attach the signed chart to the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.check_tag.outputs.version }}
+        run: |
+          gh release view "${VERSION}" > /dev/null 2>&1 || gh release create "${VERSION}" --verify-tag --draft
+          gh release upload "${VERSION}" "dist/${CHART_NAME}-${VERSION}.tgz" "dist/${CHART_NAME}-${VERSION}.tgz.asc" --clobber
