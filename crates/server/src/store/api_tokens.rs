@@ -1,12 +1,12 @@
 //! API token persistence. Tokens are looked up by hash; the secret value is never stored.
 
 use anyhow::Result;
-use chrono::{DateTime, SecondsFormat};
 use dto::{Page, TokenInfo};
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, ConnectionTrait, DatabaseConnection, DbBackend, EntityTrait,
     PaginatorTrait, QueryFilter, QueryOrder, Set, Statement, TransactionTrait,
 };
+use time::format_description::well_known::Rfc3339;
 
 use crate::entity::api_token::{ActiveModel, Column, Entity as Tokens, Model};
 use crate::store::{Window, fetch_window, page};
@@ -55,8 +55,9 @@ pub struct NewToken<'a> {
 
 /// Formats Unix seconds as an RFC 3339 timestamp in UTC.
 fn rfc3339(seconds: i64) -> String {
-    DateTime::from_timestamp(seconds, 0)
-        .map(|time| time.to_rfc3339_opts(SecondsFormat::Secs, true))
+    time::OffsetDateTime::from_unix_timestamp(seconds)
+        .ok()
+        .and_then(|time| time.format(&Rfc3339).ok())
         .unwrap_or_default()
 }
 

@@ -1,6 +1,6 @@
 //! Calendar date arithmetic shared by the server and the WASM client.
 
-use chrono::{Datelike, NaiveDate};
+use time::Date;
 
 /// Builds the date `day` in `year`/`month`, clamping `day` to the month's length
 /// (so Jan 31 moved one month forward becomes Feb 28, or Feb 29 in a leap year).
@@ -10,17 +10,17 @@ use chrono::{Datelike, NaiveDate};
 /// # Examples
 ///
 /// ```
-/// use chrono::NaiveDate;
+/// use time::Date;
 /// use dto::calendar::clamped_date;
 ///
-/// assert_eq!(clamped_date(2024, 2, 31), NaiveDate::from_ymd_opt(2024, 2, 29).unwrap());
-/// assert_eq!(clamped_date(2026, 4, 15), NaiveDate::from_ymd_opt(2026, 4, 15).unwrap());
+/// assert_eq!(clamped_date(2024, 2, 31), dto::clock::ymd(2024, 2, 29).unwrap());
+/// assert_eq!(clamped_date(2026, 4, 15), dto::clock::ymd(2026, 4, 15).unwrap());
 /// ```
-pub fn clamped_date(year: i32, month: u32, day: u32) -> NaiveDate {
-    let first = NaiveDate::from_ymd_opt(year, month, 1).expect("valid year and month");
-    let last_day = first.num_days_in_month() as u32;
+pub fn clamped_date(year: i32, month: u32, day: u32) -> Date {
+    let first = crate::clock::ymd(year, month as u8, 1).expect("valid year and month");
+    let last_day = crate::clock::days_in_month(first) as u32;
     first
-        .with_day(day.min(last_day))
+        .replace_day(day.min(last_day) as u8)
         .expect("clamped day must exist")
 }
 
@@ -30,26 +30,27 @@ pub fn clamped_date(year: i32, month: u32, day: u32) -> NaiveDate {
 /// # Examples
 ///
 /// ```
-/// use chrono::NaiveDate;
+/// use time::Date;
 /// use dto::calendar::add_months;
 ///
-/// let jan31 = NaiveDate::from_ymd_opt(2026, 1, 31).unwrap();
-/// assert_eq!(add_months(jan31, 1), NaiveDate::from_ymd_opt(2026, 2, 28).unwrap());
-/// assert_eq!(add_months(jan31, -2), NaiveDate::from_ymd_opt(2025, 11, 30).unwrap());
+/// let jan31 = dto::clock::ymd(2026, 1, 31).unwrap();
+/// assert_eq!(add_months(jan31, 1), dto::clock::ymd(2026, 2, 28).unwrap());
+/// assert_eq!(add_months(jan31, -2), dto::clock::ymd(2025, 11, 30).unwrap());
 /// ```
-pub fn add_months(date: NaiveDate, delta: i32) -> NaiveDate {
-    let total = date.year() * 12 + date.month0() as i32 + delta;
+pub fn add_months(date: Date, delta: i32) -> Date {
+    let total = date.year() * 12 + (date.month() as i32 - 1) + delta;
     let year = total.div_euclid(12);
     let month = total.rem_euclid(12) as u32 + 1;
-    clamped_date(year, month, date.day())
+    clamped_date(year, month, date.day() as u32)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::clock::DateExt;
 
-    fn d(year: i32, month: u32, day: u32) -> NaiveDate {
-        NaiveDate::from_ymd_opt(year, month, day).unwrap()
+    fn d(year: i32, month: u32, day: u32) -> Date {
+        crate::clock::ymd(year, month as u8, day as u8).unwrap()
     }
 
     #[test]
@@ -99,7 +100,7 @@ mod tests {
         let mut date = d(2026, 1, 31);
         for expected_month in 2..=12 {
             date = add_months(date, 1);
-            assert_eq!(date.month(), expected_month);
+            assert_eq!(date.month_number(), expected_month);
         }
     }
 }

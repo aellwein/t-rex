@@ -67,15 +67,23 @@ pub async fn issue(
     let mut bytes = [0u8; 32];
     rand::fill(&mut bytes);
     let token = format!("trx_{}", base64_url(&bytes));
-    let now = chrono::Utc::now();
-    let created_at = now.to_rfc3339();
+    let now = time::OffsetDateTime::now_utc();
+    let created_at = now
+        .format(&time::format_description::well_known::Rfc3339)
+        .unwrap_or_default();
     // A name that is already taken gets the creation time, so the token list stays readable.
     let name = if api_tokens::name_taken(&state.conn, &account.handle, name).await? {
         let stem: String = name
             .chars()
             .take(MAX_TOKEN_NAME - DATE_SUFFIX_LEN)
             .collect();
-        format!("{stem} ({})", now.format("%Y-%m-%d %H:%M:%S"))
+        format!(
+            "{stem} ({})",
+            now.format(time::macros::format_description!(
+                "[year]-[month]-[day] [hour]:[minute]:[second]"
+            ))
+            .unwrap_or_default()
+        )
     } else {
         name.to_string()
     };
@@ -88,9 +96,9 @@ pub async fn issue(
             display_name: account.name.as_deref(),
             token_hash: &super::identity::hash_token(&token),
             created_at: &created_at,
-            expires_at: now.timestamp() + api_tokens::TOKEN_LIFETIME_SECS,
+            expires_at: now.unix_timestamp() + api_tokens::TOKEN_LIFETIME_SECS,
         },
-        now.timestamp(),
+        now.unix_timestamp(),
     )
     .await?
     .ok_or_else(|| {

@@ -3,10 +3,11 @@
 //! The SQL is kept as text on purpose: CHECK constraints and composite keys are easier to
 //! review this way than in the query builder. One file per database: `migrations/seaorm/`.
 
-use sea_orm_migration::prelude::*;
-use sea_orm_migration::sea_orm::DatabaseBackend;
+use sea_orm::{ConnectionTrait, DbErr};
 
-#[derive(DeriveMigrationName)]
+use super::{MigrationTrait, SchemaManager};
+use sea_orm::DatabaseBackend;
+
 /// The first schema: projects, absence kinds, time entries, settings, pending starts and holidays.
 pub struct Migration;
 
@@ -16,6 +17,7 @@ const POSTGRES_UP: &str =
     include_str!("../../migrations/seaorm/postgres/m20261110_000001_initial.sql");
 
 /// The statements that drop the first schema again.
+#[allow(dead_code)]
 const DOWN: &str = r#"
 DROP TABLE holidays;
 DROP TABLE pending_starts;
@@ -28,7 +30,11 @@ DROP TABLE projects;
 
 #[async_trait::async_trait]
 impl MigrationTrait for Migration {
-    async fn up(&self, manager: &SchemaManager) -> Result<(), DbErr> {
+    fn name(&self) -> &str {
+        "m20261110_000001_initial"
+    }
+
+    async fn up(&self, manager: &SchemaManager<'_>) -> Result<(), DbErr> {
         let sql = match manager.get_database_backend() {
             DatabaseBackend::Sqlite => SQLITE_UP,
             DatabaseBackend::Postgres => POSTGRES_UP,
@@ -38,7 +44,7 @@ impl MigrationTrait for Migration {
         Ok(())
     }
 
-    async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {
+    async fn down(&self, manager: &SchemaManager<'_>) -> Result<(), DbErr> {
         manager.get_connection().execute_unprepared(DOWN).await?;
         Ok(())
     }

@@ -1,7 +1,6 @@
 //! Tokens page: the command line tokens of the account. A token signs one computer in. Revoking it
 //! signs that computer out.
 
-use chrono::{DateTime, Local, Utc};
 use dioxus::prelude::*;
 use dioxus_i18n::t;
 
@@ -11,18 +10,15 @@ use crate::components::ui::{BUTTON_DANGER, CARD, ERROR_TEXT, PAGE_TITLE};
 
 /// Formats the creation time for the local time zone. Falls back to the stored text.
 fn created_text(created_at: &str) -> String {
-    match DateTime::parse_from_rfc3339(created_at) {
-        Ok(time) => time
-            .with_timezone(&Local)
-            .format("%Y-%m-%d %H:%M")
-            .to_string(),
-        Err(_) => created_at.to_string(),
+    match dto::clock::parse_rfc3339(created_at) {
+        Some(time) => dto::clock::local_minute(time),
+        None => created_at.to_string(),
     }
 }
 
 /// Whether the token is past its expiry time.
 fn is_expired(expires_at: &str) -> bool {
-    DateTime::parse_from_rfc3339(expires_at).is_ok_and(|time| time < Utc::now())
+    dto::clock::parse_rfc3339(expires_at).is_some_and(|time| time < time::OffsetDateTime::now_utc())
 }
 
 #[component]

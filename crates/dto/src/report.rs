@@ -3,14 +3,14 @@
 
 use std::collections::BTreeSet;
 
-use chrono::{Datelike, NaiveDate};
+use time::Date;
 
 use crate::{AbsenceKind, TimeEntry};
 
 /// Sum of the breaks of the records whose day matches `in_period`.
 pub fn break_total<F>(entries: &[TimeEntry], in_period: F) -> u32
 where
-    F: Fn(NaiveDate) -> bool,
+    F: Fn(Date) -> bool,
 {
     entries
         .iter()
@@ -24,17 +24,17 @@ where
 ///
 /// ```
 /// use std::collections::BTreeSet;
-/// use chrono::NaiveDate;
+/// use time::Date;
 /// use dto::is_working_day;
 ///
-/// let monday = NaiveDate::from_ymd_opt(2026, 11, 2).unwrap();
-/// let saturday = NaiveDate::from_ymd_opt(2026, 11, 7).unwrap();
-/// let holidays: BTreeSet<NaiveDate> = [monday].into_iter().collect();
+/// let monday = dto::clock::ymd(2026, 11, 2).unwrap();
+/// let saturday = dto::clock::ymd(2026, 11, 7).unwrap();
+/// let holidays: BTreeSet<Date> = [monday].into_iter().collect();
 /// assert!(!is_working_day(monday, &holidays));
 /// assert!(!is_working_day(saturday, &holidays));
 /// ```
-pub fn is_working_day(day: NaiveDate, holidays: &BTreeSet<NaiveDate>) -> bool {
-    day.weekday().num_days_from_monday() < 5 && !holidays.contains(&day)
+pub fn is_working_day(day: Date, holidays: &BTreeSet<Date>) -> bool {
+    day.weekday().number_days_from_monday() < 5 && !holidays.contains(&day)
 }
 
 /// Working days between `from` and `to`, both included: Monday to Friday without the holidays.
@@ -42,29 +42,23 @@ pub fn is_working_day(day: NaiveDate, holidays: &BTreeSet<NaiveDate>) -> bool {
 ///
 /// ```
 /// use std::collections::BTreeSet;
-/// use chrono::NaiveDate;
+/// use time::Date;
 /// use dto::weekdays_between;
 ///
-/// let monday = NaiveDate::from_ymd_opt(2026, 11, 2).unwrap();
-/// let sunday = NaiveDate::from_ymd_opt(2026, 11, 8).unwrap();
+/// let monday = dto::clock::ymd(2026, 11, 2).unwrap();
+/// let sunday = dto::clock::ymd(2026, 11, 8).unwrap();
 /// assert_eq!(weekdays_between(monday, sunday, &BTreeSet::new()), 5);
-/// let holidays: BTreeSet<NaiveDate> = [monday].into_iter().collect();
+/// let holidays: BTreeSet<Date> = [monday].into_iter().collect();
 /// assert_eq!(weekdays_between(monday, sunday, &holidays), 4);
 /// ```
-pub fn weekdays_between(from: NaiveDate, to: NaiveDate, holidays: &BTreeSet<NaiveDate>) -> u32 {
-    from.iter_days()
-        .take_while(|day| *day <= to)
+pub fn weekdays_between(from: Date, to: Date, holidays: &BTreeSet<Date>) -> u32 {
+    crate::clock::each_day(from, to)
         .filter(|day| is_working_day(*day, holidays))
         .count() as u32
 }
 
 /// Actual time in the days from `from` to `to`: project work plus paid absences.
-pub fn actual_minutes(
-    entries: &[TimeEntry],
-    kinds: &[AbsenceKind],
-    from: NaiveDate,
-    to: NaiveDate,
-) -> u32 {
+pub fn actual_minutes(entries: &[TimeEntry], kinds: &[AbsenceKind], from: Date, to: Date) -> u32 {
     entries
         .iter()
         .filter(|entry| entry.date >= from && entry.date <= to)
@@ -117,7 +111,7 @@ pub fn running_overtime(carry_over: i32, months: &[MonthBalance]) -> Vec<i32> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DayBalance {
     /// The day.
-    pub date: NaiveDate,
+    pub date: Date,
     /// Target of the day in minutes. Zero on weekends and holidays.
     pub target: u32,
     /// Actual time of the day in minutes.
@@ -132,16 +126,15 @@ pub struct DayBalance {
 /// plus paid absence of that day. The running overtime starts at `carry_over` and adds each day's difference.
 pub fn daily_balances(
     carry_over: i32,
-    from: NaiveDate,
-    to: NaiveDate,
+    from: Date,
+    to: Date,
     daily: u32,
     entries: &[TimeEntry],
     kinds: &[AbsenceKind],
-    holidays: &BTreeSet<NaiveDate>,
+    holidays: &BTreeSet<Date>,
 ) -> Vec<DayBalance> {
     let mut running = carry_over;
-    from.iter_days()
-        .take_while(|day| *day <= to)
+    crate::clock::each_day(from, to)
         .map(|day| {
             let target = if is_working_day(day, holidays) {
                 daily
@@ -162,23 +155,23 @@ pub fn daily_balances(
 
 /// First day of the month of the earliest time entry: where the running overtime starts.
 /// `None` if nothing is recorded yet.
-pub fn tracking_start(entries: &[TimeEntry]) -> Option<NaiveDate> {
+pub fn tracking_start(entries: &[TimeEntry]) -> Option<Date> {
     entries
         .iter()
         .map(|entry| entry.date)
         .min()
-        .and_then(|first| first.with_day(1))
+        .and_then(|first| first.replace_day(1).ok())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn day(d: u32) -> NaiveDate {
-        NaiveDate::from_ymd_opt(2026, 11, d).unwrap()
+    fn day(d: u32) -> Date {
+        crate::clock::ymd(2026, 11, d as u8).unwrap()
     }
 
-    fn entry(date: NaiveDate, break_minutes: u32) -> TimeEntry {
+    fn entry(date: Date, break_minutes: u32) -> TimeEntry {
         TimeEntry {
             id: 1,
             date,
@@ -203,7 +196,7 @@ mod tests {
         assert_eq!(break_total(&entries, |d| d == day(3)), 30);
     }
 
-    fn none() -> BTreeSet<NaiveDate> {
+    fn none() -> BTreeSet<Date> {
         BTreeSet::new()
     }
 
@@ -217,7 +210,7 @@ mod tests {
 
     #[test]
     fn holidays_are_not_working_days() {
-        let holidays: BTreeSet<NaiveDate> = [day(2), day(4)].into_iter().collect();
+        let holidays: BTreeSet<Date> = [day(2), day(4)].into_iter().collect();
         // Monday and Wednesday are holidays: only Tuesday, Thursday and Friday remain.
         assert_eq!(weekdays_between(day(2), day(8), &holidays), 3);
         assert!(!is_working_day(day(2), &holidays));
@@ -226,7 +219,7 @@ mod tests {
 
     #[test]
     fn a_holiday_has_no_target_in_the_running_overtime() {
-        let holidays: BTreeSet<NaiveDate> = [day(3)].into_iter().collect();
+        let holidays: BTreeSet<Date> = [day(3)].into_iter().collect();
         let balances = daily_balances(0, day(2), day(4), 480, &[], &[], &holidays);
         assert_eq!(balances[0].target, 480);
         assert_eq!(balances[1].target, 0);
@@ -334,7 +327,7 @@ mod tests {
         early.minutes = 60;
         assert_eq!(
             tracking_start(&[late, early]),
-            NaiveDate::from_ymd_opt(2026, 11, 1)
+            crate::clock::ymd(2026, 11, 1)
         );
     }
 

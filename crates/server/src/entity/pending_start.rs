@@ -8,7 +8,7 @@ use sea_orm::entity::prelude::*;
 pub struct Model {
     #[sea_orm(primary_key, auto_increment = false)]
     pub user_id: String,
-    pub entry_date: Date,
+    pub entry_date: String,
     pub start_minute: i64,
 }
 

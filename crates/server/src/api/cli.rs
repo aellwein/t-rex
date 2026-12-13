@@ -56,7 +56,7 @@ pub async fn login(
     let mut bytes = [0u8; 32];
     rand::fill(&mut bytes);
     let code = base64_url(&bytes);
-    let now = chrono::Utc::now().timestamp();
+    let now = time::OffsetDateTime::now_utc().unix_timestamp();
     let owner = TokenOwner {
         user_id: account.handle,
         email: account.email,
@@ -77,7 +77,7 @@ pub async fn exchange(
     State(state): State<AppState>,
     Json(input): Json<CliTokenRequest>,
 ) -> ApiResult<(StatusCode, Json<CreatedToken>)> {
-    let now = chrono::Utc::now().timestamp();
+    let now = time::OffsetDateTime::now_utc().unix_timestamp();
     let owner = cli_logins::take(&state.conn, &hash_token(&input.code), now)
         .await?
         .ok_or(ApiError::Unauthorized)?;
@@ -117,14 +117,14 @@ mod tests {
 
     /// Stores a code the way `login` does, valid until `expires_at` (Unix seconds).
     async fn issue_code(state: &AppState, code: &str, expires_at: i64) {
-        let now = chrono::Utc::now().timestamp();
+        let now = time::OffsetDateTime::now_utc().unix_timestamp();
         cli_logins::create(&state.conn, &hash_token(code), &owner(), expires_at, now)
             .await
             .unwrap();
     }
 
     fn valid_until() -> i64 {
-        chrono::Utc::now().timestamp() + 120
+        time::OffsetDateTime::now_utc().unix_timestamp() + 120
     }
 
     #[tokio::test]
@@ -156,7 +156,12 @@ mod tests {
     #[tokio::test]
     async fn an_expired_or_unknown_code_is_refused() {
         let state = AppState::in_memory("alex").await;
-        issue_code(&state, "old", chrono::Utc::now().timestamp() - 1).await;
+        issue_code(
+            &state,
+            "old",
+            time::OffsetDateTime::now_utc().unix_timestamp() - 1,
+        )
+        .await;
         for code in ["old", "never-issued"] {
             let result = exchange(
                 State(state.clone()),

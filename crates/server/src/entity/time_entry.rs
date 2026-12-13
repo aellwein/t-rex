@@ -9,7 +9,7 @@ pub struct Model {
     #[sea_orm(primary_key)]
     pub id: i64,
     pub user_id: String,
-    pub entry_date: Date,
+    pub entry_date: String,
     pub minutes: i64,
     pub project_id: Option<i64>,
     pub absence_kind_id: Option<i64>,

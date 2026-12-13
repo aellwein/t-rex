@@ -1,9 +1,10 @@
 //! One-time codes of the command line login. The SQL is per database, like the baseline.
 
-use sea_orm_migration::prelude::*;
-use sea_orm_migration::sea_orm::DatabaseBackend;
+use sea_orm::{ConnectionTrait, DbErr};
 
-#[derive(DeriveMigrationName)]
+use super::{MigrationTrait, SchemaManager};
+use sea_orm::DatabaseBackend;
+
 /// Adds the `cli_login_codes` table for the one-time codes of the command line login.
 pub struct Migration;
 
@@ -14,7 +15,11 @@ const POSTGRES_UP: &str =
 
 #[async_trait::async_trait]
 impl MigrationTrait for Migration {
-    async fn up(&self, manager: &SchemaManager) -> Result<(), DbErr> {
+    fn name(&self) -> &str {
+        "m20261112_000001_cli_login_codes"
+    }
+
+    async fn up(&self, manager: &SchemaManager<'_>) -> Result<(), DbErr> {
         let sql = match manager.get_database_backend() {
             DatabaseBackend::Sqlite => SQLITE_UP,
             DatabaseBackend::Postgres => POSTGRES_UP,
@@ -24,7 +29,7 @@ impl MigrationTrait for Migration {
         Ok(())
     }
 
-    async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {
+    async fn down(&self, manager: &SchemaManager<'_>) -> Result<(), DbErr> {
         manager
             .get_connection()
             .execute_unprepared("DROP TABLE cli_login_codes;")

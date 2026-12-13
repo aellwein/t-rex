@@ -8,17 +8,17 @@ use axum::{
     extract::{Path, Query, State},
     http::StatusCode,
 };
-use chrono::NaiveDate;
 use dto::{EntryQuery, Page, PageQuery, TimeEntry, TimeEntryInput};
+use time::Date;
 
 use super::{ApiError, ApiResult, AppState, CurrentUser};
 use crate::store::{Table, entries as store, owned_exists};
 
 /// Range used when a list request gives no `from` or `to`.
-fn default_range() -> (NaiveDate, NaiveDate) {
+fn default_range() -> (Date, Date) {
     (
-        NaiveDate::from_ymd_opt(1900, 1, 1).expect("valid date"),
-        NaiveDate::from_ymd_opt(2999, 12, 31).expect("valid date"),
+        dto::clock::ymd(1900, 1, 1).expect("valid date"),
+        dto::clock::ymd(2999, 12, 31).expect("valid date"),
     )
 }
 

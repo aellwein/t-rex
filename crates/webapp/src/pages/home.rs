@@ -1,12 +1,13 @@
 //! Day overview: calendar and overview side by side on wide screens, time recording below.
 
+use dto::clock::DateExt;
 use std::collections::{BTreeMap, BTreeSet};
 
-use chrono::{Datelike, NaiveDate};
 use dioxus::prelude::*;
 use dioxus_i18n::t;
 use dto::calendar::add_months;
 use dto::{daily_balances, tracking_start, TimeEntry};
+use time::Date;
 
 use crate::api;
 use crate::components::prelude::{Calendar, Overview, TimeRecorder};
@@ -15,7 +16,7 @@ use crate::components::ui::ERROR_TEXT;
 use crate::STATE;
 
 /// First and last day of the month that contains `date`.
-fn month_bounds(date: NaiveDate) -> (NaiveDate, NaiveDate) {
+fn month_bounds(date: Date) -> (Date, Date) {
     let first = date.with_day(1).expect("first day must exist");
     let last = add_months(first, 1)
         .pred_opt()
@@ -60,7 +61,7 @@ pub fn HomePage() -> Element {
         _ => None,
     };
 
-    let marked: BTreeSet<NaiveDate> = month_entries.iter().map(|entry| entry.date).collect();
+    let marked: BTreeSet<Date> = month_entries.iter().map(|entry| entry.date).collect();
     let day_entries: Vec<TimeEntry> = month_entries
         .iter()
         .filter(|entry| entry.date == selected)
@@ -78,11 +79,11 @@ pub fn HomePage() -> Element {
         Some(Ok(list)) => list.clone(),
         _ => Vec::new(),
     };
-    let holidays_now: BTreeSet<NaiveDate> = match &*holidays_res.read() {
+    let holidays_now: BTreeSet<Date> = match &*holidays_res.read() {
         Some(Ok(list)) => list.iter().map(|holiday| holiday.date).collect(),
         _ => BTreeSet::new(),
     };
-    let holiday_names: BTreeMap<NaiveDate, String> = match &*holidays_res.read() {
+    let holiday_names: BTreeMap<Date, String> = match &*holidays_res.read() {
         Some(Ok(list)) => list
             .iter()
             .map(|holiday| (holiday.date, holiday.name.clone()))
@@ -95,7 +96,7 @@ pub fn HomePage() -> Element {
         _ => (0, 480),
     };
     // Only completed days count: today's target is not due until the day is over.
-    let yesterday = chrono::Local::now().date_naive().pred_opt();
+    let yesterday = dto::clock::today().pred_opt();
     let running_now = match (tracking_start(&all_now), yesterday) {
         (Some(start), Some(last)) => daily_balances(
             carry_over,

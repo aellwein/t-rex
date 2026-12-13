@@ -43,9 +43,22 @@ mod store;
 /// server-side session both use this, so they expire together.
 const SESSION_SECONDS: i64 = 12 * 60 * 60;
 
-/// Main entry point. Setup and run the server.
-#[tokio::main]
-async fn main() -> Result<()> {
+/// Main entry point. Reads the local time zone, then starts the async runtime and runs the server.
+///
+/// The zone is read before the runtime starts any thread, because the time library refuses to read
+/// it once a process has several threads.
+fn main() -> Result<()> {
+    dto::clock::set_local_offset(
+        time::UtcOffset::current_local_offset().unwrap_or(time::UtcOffset::UTC),
+    );
+    tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()?
+        .block_on(run())
+}
+
+/// Sets up and runs the server.
+async fn run() -> Result<()> {
     dotenvy::dotenv().ok();
 
     // configure logging

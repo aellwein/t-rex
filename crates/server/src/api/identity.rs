@@ -43,7 +43,7 @@ impl FromRequestParts<AppState> for CurrentAccount {
             let owner = store::api_tokens::owner_of(
                 &state.conn,
                 &hash_token(token),
-                chrono::Utc::now().timestamp(),
+                time::OffsetDateTime::now_utc().unix_timestamp(),
             )
             .await
             .map_err(ApiError::from)?

@@ -6,6 +6,7 @@ use axum::{
     http::{Method, Request, StatusCode, header::CONTENT_TYPE},
 };
 use serde_json::{Value, json};
+use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 use tower::ServiceExt;
 
 use super::{AppState, router};
@@ -921,13 +922,11 @@ async fn tokens_expire_ten_days_after_creation() {
 
     let (_, listed) = call(&app, Method::GET, "/api/v1/tokens", None).await;
     let item = &listed["items"][0];
-    let created_at =
-        chrono::DateTime::parse_from_rfc3339(item["created_at"].as_str().unwrap()).unwrap();
-    let expires_at =
-        chrono::DateTime::parse_from_rfc3339(item["expires_at"].as_str().unwrap()).unwrap();
+    let created_at = OffsetDateTime::parse(item["created_at"].as_str().unwrap(), &Rfc3339).unwrap();
+    let expires_at = OffsetDateTime::parse(item["expires_at"].as_str().unwrap(), &Rfc3339).unwrap();
     // `expires_at` is stored in whole seconds, so it can be up to a second earlier than the creation
     // time plus the lifetime.
-    let lifetime = (expires_at - created_at).num_seconds();
+    let lifetime = (expires_at - created_at).whole_seconds();
     assert!(
         (crate::store::api_tokens::TOKEN_LIFETIME_SECS - 1
             ..=crate::store::api_tokens::TOKEN_LIFETIME_SECS)

@@ -1,12 +1,13 @@
 //! The month calendar of the start page. Each day of the shown month can be selected; days with records get a
 //! dot, and holidays a red marker with their name.
 
+use dto::clock::DateExt;
 use std::collections::{BTreeMap, BTreeSet};
 
-use chrono::{Datelike, NaiveDate, Weekday};
 use dioxus::prelude::*;
 use dioxus_i18n::t;
 use dto::calendar::{add_months, clamped_date};
+use time::{Date, Weekday};
 
 use crate::STATE;
 
@@ -36,9 +37,9 @@ pub fn month_name(month: u32) -> String {
 
 /// Renders the days of the month of `date`. Days in `marked` get a dot, holidays (with their name) a red one.
 fn render_month_days(
-    date: NaiveDate,
-    marked: &BTreeSet<NaiveDate>,
-    holidays: &BTreeMap<NaiveDate, String>,
+    date: Date,
+    marked: &BTreeSet<Date>,
+    holidays: &BTreeMap<Date, String>,
 ) -> Vec<Element> {
     let mut elements: Vec<Element> = Vec::new();
     let first_day = date.with_day(1).expect("first day must exist");
@@ -49,12 +50,12 @@ fn render_month_days(
 
     for day in 1..=days_in_month {
         let mut eff_classes: String;
-        let loop_date = date.with_day(day.into()).expect("day must exist");
+        let loop_date = date.with_day(day).expect("day must exist");
         /* Before Monday we add calendar week number */
-        if day == 1 || loop_date.weekday() == Weekday::Mon {
+        if day == 1 || loop_date.weekday() == Weekday::Monday {
             elements.push(rsx! {
                 div { class: "text-right p-2 text-teal-500",
-                    {loop_date.iso_week().week().to_string()}
+                    {loop_date.iso_week().to_string()}
                 }
             });
         }
@@ -63,14 +64,14 @@ fn render_month_days(
             run_weekday = 0;
         }
         if day == 1 {
-            let empty_cells = first_day.weekday().num_days_from_monday();
+            let empty_cells = first_day.days_from_monday();
             for _ in 0..empty_cells {
                 elements.push(rsx! {
                     div {}
                 });
             }
         }
-        if loop_date.weekday() == Weekday::Sat || loop_date.weekday() == Weekday::Sun {
+        if loop_date.weekday() == Weekday::Saturday || loop_date.weekday() == Weekday::Sunday {
             eff_classes = base_classes.to_string() + " text-red-500";
         } else {
             eff_classes = base_classes.to_string();
@@ -112,10 +113,7 @@ fn render_month_days(
 /// Month view. `marked_days` lists the days that have at least one time record,
 /// `holidays` the holidays with their names.
 #[component]
-pub fn Calendar(
-    marked_days: BTreeSet<NaiveDate>,
-    holidays: BTreeMap<NaiveDate, String>,
-) -> Element {
+pub fn Calendar(marked_days: BTreeSet<Date>, holidays: BTreeMap<Date, String>) -> Element {
     rsx! {
         div { class: "border-neutral-300 dark:border-neutral-500 border rounded-xl p-2 sm:p-4",
             div { class: "flex flex-col flex-nowrap",
@@ -141,7 +139,7 @@ pub fn Calendar(
                                 if let Ok(selected_month) = evt.value().parse::<u32>() {
                                     let mut new_state = STATE.read().clone();
                                     let sel_date = new_state.selected_date;
-                                    new_state.selected_date = clamped_date(sel_date.year(), selected_month + 1, sel_date.day());
+                                    new_state.selected_date = clamped_date(sel_date.year(), selected_month + 1, sel_date.day_number());
                                     *STATE.write() = new_state;
                                 }
                             },
@@ -149,7 +147,7 @@ pub fn Calendar(
                             {(0..=11).map(|month| rsx! {
                                 option {
                                     value: "{month}",
-                                    selected: "{STATE.read().selected_date.month() == month + 1}",
+                                    selected: "{STATE.read().selected_date.month_number() == month + 1}",
                                     "{month_name(month + 1)}"
                                 }
                             })}
@@ -167,7 +165,7 @@ pub fn Calendar(
                                         return;
                                     }
                                     let sel_date = new_state.selected_date;
-                                    new_state.selected_date = clamped_date(selected_year, sel_date.month(), sel_date.day());
+                                    new_state.selected_date = clamped_date(selected_year, sel_date.month_number(), sel_date.day_number());
                                     *STATE.write() = new_state;
                                 }
                             },
@@ -178,7 +176,7 @@ pub fn Calendar(
                             class: "rounded-lg border border-neutral-400 hover:bg-neutral-500 hover:text-white hover:cursor-pointer p-2",
                             onclick: move |_| {
                                 let mut new_state = STATE.read().clone();
-                                new_state.selected_date = chrono::Local::now().naive_local().date();
+                                new_state.selected_date = dto::clock::today();
                                 *STATE.write() = new_state;
                             },
                             title: t!("jump-to-current-day"),

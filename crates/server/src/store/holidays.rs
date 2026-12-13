@@ -1,23 +1,23 @@
 //! Holiday persistence.
 
 use anyhow::Result;
-use chrono::NaiveDate;
 use dto::{Holiday, HolidayInput, Page};
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, IntoActiveModel, QueryFilter,
     QueryOrder, Set, TryInsertResult,
 };
+use time::Date;
 
 use crate::entity::holiday::{ActiveModel, Column, Entity as Holidays, Model};
 use crate::store::{Window, fetch_window, page};
 
 /// Converts a stored row into the DTO.
-fn from_model(model: Model) -> Holiday {
-    Holiday {
+fn from_model(model: Model) -> Result<Holiday> {
+    Ok(Holiday {
         id: model.id,
-        date: model.holiday_date,
+        date: dto::clock::parse_ymd(&model.holiday_date)?,
         name: model.name,
-    }
+    })
 }
 
 /// All holidays of `user`, sorted by date.
@@ -28,7 +28,10 @@ pub async fn list(conn: &DatabaseConnection, user: &str, window: Window) -> Resu
         .order_by_asc(Column::Id);
     let (models, total) = fetch_window(select, conn, window).await?;
     Ok(page(
-        models.into_iter().map(from_model).collect(),
+        models
+            .into_iter()
+            .map(from_model)
+            .collect::<Result<Vec<_>>>()?,
         total,
         window,
     ))
@@ -40,19 +43,19 @@ pub async fn get(conn: &DatabaseConnection, user: &str, id: i64) -> Result<Optio
         .filter(Column::UserId.eq(user))
         .one(conn)
         .await?;
-    Ok(model.map(from_model))
+    model.map(from_model).transpose()
 }
 
 /// The id of the holiday of `user` on `date`, ignoring the holiday `except`.
 pub async fn id_on(
     conn: &DatabaseConnection,
     user: &str,
-    date: NaiveDate,
+    date: Date,
     except: Option<i64>,
 ) -> Result<Option<i64>> {
     let mut query = Holidays::find()
         .filter(Column::UserId.eq(user))
-        .filter(Column::HolidayDate.eq(date));
+        .filter(Column::HolidayDate.eq(dto::clock::format_ymd(date)));
     if let Some(id) = except {
         query = query.filter(Column::Id.ne(id));
     }
@@ -67,13 +70,13 @@ pub async fn create(
 ) -> Result<Holiday> {
     let model = ActiveModel {
         user_id: Set(user.to_string()),
-        holiday_date: Set(input.date),
+        holiday_date: Set(dto::clock::format_ymd(input.date)),
         name: Set(input.name.clone()),
         ..Default::default()
     }
     .insert(conn)
     .await?;
-    Ok(from_model(model))
+    from_model(model)
 }
 
 /// Replaces the date and name of a holiday. Returns `None` if it does not exist for `user`.
@@ -91,9 +94,9 @@ pub async fn update(
         return Ok(None);
     };
     let mut active = existing.into_active_model();
-    active.holiday_date = Set(input.date);
+    active.holiday_date = Set(dto::clock::format_ymd(input.date));
     active.name = Set(input.name.clone());
-    Ok(Some(from_model(active.update(conn).await?)))
+    Ok(Some(from_model(active.update(conn).await?)?))
 }
 
 /// Deletes a holiday. Returns `false` if it does not exist for `user`.
@@ -111,13 +114,13 @@ pub async fn delete(conn: &DatabaseConnection, user: &str, id: i64) -> Result<bo
 pub async fn add_missing(
     conn: &DatabaseConnection,
     user: &str,
-    days: &[(NaiveDate, String)],
+    days: &[(Date, String)],
 ) -> Result<(u32, u32)> {
     let mut added = 0u32;
     for (date, name) in days {
         let model = ActiveModel {
             user_id: Set(user.to_string()),
-            holiday_date: Set(*date),
+            holiday_date: Set(dto::clock::format_ymd(*date)),
             name: Set(name.clone()),
             ..Default::default()
         };
@@ -139,8 +142,8 @@ mod tests {
     use crate::store::everything;
     use crate::store::test_db;
 
-    fn date(day: u32) -> NaiveDate {
-        NaiveDate::from_ymd_opt(2026, 12, day).unwrap()
+    fn date(day: u32) -> Date {
+        dto::clock::ymd(2026, 12, day as u8).unwrap()
     }
 
     fn input(day: u32, name: &str) -> HolidayInput {
@@ -160,7 +163,7 @@ mod tests {
             .await
             .unwrap();
 
-        let days: Vec<NaiveDate> = list(&conn, "alex", everything())
+        let days: Vec<Date> = list(&conn, "alex", everything())
             .await
             .unwrap()
             .items

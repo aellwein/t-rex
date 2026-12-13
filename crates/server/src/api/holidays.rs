@@ -1,18 +1,18 @@
 //! Holidays: list, create, edit, delete, and import from an iCalendar (`.ics`) file, either by
 //! address or by pasted content.
 
-use std::{collections::BTreeMap, str::FromStr, time::Duration};
+use std::{collections::BTreeMap, time::Duration};
 
 use axum::{
     Json,
     extract::{Path, Query, State},
     http::StatusCode,
 };
-use chrono::{Duration as Days, NaiveDate};
 use dto::{
     Holiday, HolidayImport, HolidayImportResult, HolidayImportText, HolidayInput, Page, PageQuery,
 };
-use icalendar::{Calendar, Component};
+use ical::{IcalParser, property::Property};
+use time::{Date, Duration as Days};
 
 use super::{ApiError, ApiResult, AppState, CurrentUser};
 use crate::store::holidays as store;
@@ -139,31 +139,70 @@ async fn add_from_calendar(
 ///
 /// Uses `DTSTART`, `DTEND` (exclusive, so a two-day event gives two days) and `SUMMARY`.
 /// Recurrence rules are not expanded. Timed events count on the day they start.
-pub fn parse_ics(text: &str) -> Result<Vec<(NaiveDate, String)>, String> {
-    let calendar = Calendar::from_str(text)?;
-    let mut found: BTreeMap<NaiveDate, String> = BTreeMap::new();
-    for event in calendar.events() {
-        let Some(start) = event.get_start().map(|value| value.date_naive()) else {
-            continue;
-        };
-        let end = event
-            .get_end()
-            .map(|value| value.date_naive())
-            .filter(|end| *end > start)
-            .unwrap_or(start + Days::days(1));
-        let span: i64 = (end - start).num_days().min(MAX_SPAN_DAYS);
-        let label = event
-            .get_summary()
-            .map(str::trim)
-            .filter(|label| !label.is_empty())
-            .unwrap_or("Holiday")
-            .to_string();
-        for offset in 0..span {
-            let day = start + Days::days(offset);
-            found.entry(day).or_insert_with(|| label.clone());
+pub fn parse_ics(text: &str) -> Result<Vec<(Date, String)>, String> {
+    let mut found: BTreeMap<Date, String> = BTreeMap::new();
+    for calendar in IcalParser::new(text.as_bytes()) {
+        let calendar = calendar.map_err(|err| err.to_string())?;
+        for event in &calendar.events {
+            let Some(start) = property_date(&event.properties, "DTSTART") else {
+                continue;
+            };
+            let end = property_date(&event.properties, "DTEND")
+                .filter(|end| *end > start)
+                .unwrap_or(start + Days::days(1));
+            let span: i64 = (end - start).whole_days().min(MAX_SPAN_DAYS);
+            let label = property_value(&event.properties, "SUMMARY")
+                .map(|text| unescape_text(text).trim().to_string())
+                .filter(|label| !label.is_empty())
+                .unwrap_or_else(|| "Holiday".to_string());
+            for offset in 0..span {
+                let day = start + Days::days(offset);
+                found.entry(day).or_insert_with(|| label.clone());
+            }
         }
     }
     Ok(found.into_iter().collect())
+}
+
+/// The value of the first property with this name.
+fn property_value<'a>(properties: &'a [Property], name: &str) -> Option<&'a str> {
+    properties
+        .iter()
+        .find(|property| property.name.eq_ignore_ascii_case(name))
+        .and_then(|property| property.value.as_deref())
+}
+
+/// The day a date or date-time property holds, read as written: the first eight digits are the
+/// year, month, and day. Time zones are not applied, as for the holiday days themselves.
+fn property_date(properties: &[Property], name: &str) -> Option<Date> {
+    let value = property_value(properties, name)?.trim();
+    let digits = value.get(..8)?;
+    if !digits.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    let year: i32 = digits[..4].parse().ok()?;
+    let month: u8 = digits[4..6].parse().ok()?;
+    let day: u8 = digits[6..8].parse().ok()?;
+    dto::clock::ymd(year, month, day)
+}
+
+/// Undoes the escaping of a text value: `\n` is a line break, and `\,`, `\;` and `\\` stand for the
+/// character itself.
+fn unescape_text(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars();
+    while let Some(c) = chars.next() {
+        if c == '\\' {
+            match chars.next() {
+                Some('n' | 'N') => out.push('\n'),
+                Some(other) => out.push(other),
+                None => {}
+            }
+        } else {
+            out.push(c);
+        }
+    }
+    out
 }
 
 /// Downloads the calendar file. Fails with a message the user can act on.
@@ -219,8 +258,8 @@ async fn ensure_free_day(
 mod ics_tests {
     use super::*;
 
-    fn d(month: u32, day: u32) -> NaiveDate {
-        NaiveDate::from_ymd_opt(2026, month, day).unwrap()
+    fn d(month: u32, day: u32) -> Date {
+        dto::clock::ymd(2026, month as u8, day as u8).unwrap()
     }
 
     #[test]
@@ -235,7 +274,7 @@ mod ics_tests {
     #[test]
     fn multi_day_events_are_expanded_with_exclusive_end() {
         let ics = "BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART;VALUE=DATE:20261224\nDTEND;VALUE=DATE:20261227\nSUMMARY:Christmas\nEND:VEVENT\nEND:VCALENDAR";
-        let days: Vec<NaiveDate> = parse_ics(ics)
+        let days: Vec<Date> = parse_ics(ics)
             .unwrap()
             .into_iter()
             .map(|(day, _)| day)
