@@ -3,7 +3,6 @@
 //! A record is start, work duration and break. The end is `start + work + break`, and the
 //! break is unpaid, so it is not booked as work.
 
-use chrono::{NaiveDate, Timelike};
 use dioxus::document;
 use dioxus::html::Key;
 use dioxus::prelude::*;
@@ -13,6 +12,7 @@ use dto::{
     parse_clock, resolve_block, AbsenceKind, BlockError, DurationUnit, PendingStart, Project,
     TimeEntry, TimeEntryInput,
 };
+use time::Date;
 
 use crate::api;
 use crate::components::overview::format_duration;
@@ -121,7 +121,7 @@ fn parse_break(text: &str) -> Option<u32> {
 #[component]
 /// The form to book a time record on the selected day, and the records of that day. See the module description.
 pub fn TimeRecorder(
-    date: NaiveDate,
+    date: Date,
     day_entries: Vec<TimeEntry>,
     projects: Vec<Project>,
     absence_kinds: Vec<AbsenceKind>,
@@ -144,7 +144,7 @@ pub fn TimeRecorder(
     let mut last_date = use_signal(|| date);
     // Fills the start field from the saved start of unfinished work, if that belongs to `day` and
     // the user has not typed a start yet. Runs on mount and whenever the selected day changes.
-    let prefill_start = move |day: NaiveDate| {
+    let prefill_start = move |day: Date| {
         spawn(async move {
             if let Ok(Some(saved)) = api::get_pending_start().await {
                 if saved.date == day && start.peek().is_empty() {
@@ -278,8 +278,8 @@ pub fn TimeRecorder(
         }
     };
     let now_start = move |_: MouseEvent| {
-        let now = chrono::Local::now().naive_local().time();
-        let text = format_clock(now.hour() * 60 + now.minute());
+        let now = dto::clock::now_local().time();
+        let text = format_clock(now.hour() as u32 * 60 + now.minute() as u32);
         on_start(text.clone());
         save_pending.call(text);
     };

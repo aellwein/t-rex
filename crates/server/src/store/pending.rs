@@ -9,7 +9,7 @@ use crate::entity::pending_start::{ActiveModel, Column, Entity as Pending, Model
 /// Converts a stored row into the DTO. Fails if a stored number does not fit its type.
 fn from_model(model: Model) -> Result<PendingStart> {
     Ok(PendingStart {
-        date: model.entry_date,
+        date: dto::clock::parse_ymd(&model.entry_date)?,
         start_minute: u32::try_from(model.start_minute)?,
     })
 }
@@ -30,7 +30,7 @@ pub async fn put(
 ) -> Result<PendingStart> {
     let model = ActiveModel {
         user_id: Set(user.to_string()),
-        entry_date: Set(pending.date),
+        entry_date: Set(dto::clock::format_ymd(pending.date)),
         start_minute: Set(i64::from(pending.start_minute)),
     };
     Pending::insert(model)
@@ -54,11 +54,10 @@ pub async fn delete(conn: &DatabaseConnection, user: &str) -> Result<bool> {
 mod tests {
     use super::*;
     use crate::store::test_db;
-    use chrono::NaiveDate;
 
     fn pending(day: u32, start_minute: u32) -> PendingStart {
         PendingStart {
-            date: NaiveDate::from_ymd_opt(2026, 11, day).unwrap(),
+            date: dto::clock::ymd(2026, 11, day as u8).unwrap(),
             start_minute,
         }
     }

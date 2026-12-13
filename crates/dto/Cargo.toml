@@ -5,7 +5,7 @@ edition = "2021"
 
 # Shared by the server and the WASM client: keep this free of server-only dependencies.
 [dependencies]
-chrono = { version = "0.4.45", features = ["serde"] }
+time = { version = "0.3", features = ["serde", "macros", "formatting", "parsing"] }
 serde = { version = "1.0.229", features = ["derive"] }
 
 [dev-dependencies]

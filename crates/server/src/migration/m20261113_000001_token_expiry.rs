@@ -1,11 +1,12 @@
 //! Tokens expire. The column is added for both databases; tokens that already exist expire ten days
 //! after their creation, the lifetime that applies from now on.
 
-use chrono::DateTime;
-use sea_orm_migration::prelude::*;
-use sea_orm_migration::sea_orm::{ConnectionTrait, Statement};
+use sea_orm::DbErr;
 
-#[derive(DeriveMigrationName)]
+use super::{MigrationTrait, SchemaManager};
+use sea_orm::{ConnectionTrait, Statement};
+use time::{OffsetDateTime, format_description::well_known::Rfc3339};
+
 /// Adds the expiry of tokens. Tokens that exist already expire ten days after this migration.
 pub struct Migration;
 
@@ -14,7 +15,11 @@ const LIFETIME_SECS: i64 = 10 * 24 * 60 * 60;
 
 #[async_trait::async_trait]
 impl MigrationTrait for Migration {
-    async fn up(&self, manager: &SchemaManager) -> Result<(), DbErr> {
+    fn name(&self) -> &str {
+        "m20261113_000001_token_expiry"
+    }
+
+    async fn up(&self, manager: &SchemaManager<'_>) -> Result<(), DbErr> {
         let conn = manager.get_connection();
         conn.execute_unprepared(
             "ALTER TABLE api_tokens ADD COLUMN expires_at BIGINT NOT NULL DEFAULT 0;",
@@ -31,10 +36,10 @@ impl MigrationTrait for Migration {
         for row in rows {
             let id: i64 = row.try_get("", "id")?;
             let created: String = row.try_get("", "created_at")?;
-            let created = DateTime::parse_from_rfc3339(&created)
+            let created = OffsetDateTime::parse(&created, &Rfc3339)
                 .map_err(|err| DbErr::Custom(format!("token {id} has a bad created_at: {err}")))?;
             // Only integers go into the statement, so no quoting is needed.
-            let expires = created.timestamp() + LIFETIME_SECS;
+            let expires = created.unix_timestamp() + LIFETIME_SECS;
             conn.execute_unprepared(&format!(
                 "UPDATE api_tokens SET expires_at = {expires} WHERE id = {id};"
             ))
@@ -43,7 +48,7 @@ impl MigrationTrait for Migration {
         Ok(())
     }
 
-    async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {
+    async fn down(&self, manager: &SchemaManager<'_>) -> Result<(), DbErr> {
         manager
             .get_connection()
             .execute_unprepared("ALTER TABLE api_tokens DROP COLUMN expires_at;")

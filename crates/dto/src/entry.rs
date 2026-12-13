@@ -17,8 +17,8 @@
 //! assert_eq!(format_clock(start), "09:30");
 //! ```
 
-use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
+use time::Date;
 
 use crate::{MAX_NOTE_LEN, MINUTES_PER_DAY};
 
@@ -33,7 +33,8 @@ pub struct TimeEntry {
     /// Id of the record, assigned by the server.
     pub id: i64,
     /// Day of the record.
-    pub date: NaiveDate,
+    #[serde(with = "crate::clock::iso_date")]
+    pub date: Date,
     /// Minutes after midnight. `None` for entries recorded before start times existed.
     pub start_minute: Option<u32>,
     /// Booked work time in minutes. The break is not included.
@@ -54,7 +55,8 @@ pub struct TimeEntry {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TimeEntryInput {
     /// Day of the record.
-    pub date: NaiveDate,
+    #[serde(with = "crate::clock::iso_date")]
+    pub date: Date,
     /// Minutes after midnight, `0..1440`.
     pub start_minute: u32,
     /// Booked work time in minutes.
@@ -83,11 +85,11 @@ impl TimeEntryInput {
     /// # Examples
     ///
     /// ```
-    /// use chrono::NaiveDate;
+    /// use time::Date;
     /// use dto::TimeEntryInput;
     ///
     /// let input = TimeEntryInput {
-    ///     date: NaiveDate::from_ymd_opt(2026, 11, 2).unwrap(),
+    ///     date: dto::clock::ymd(2026, 11, 2).unwrap(),
     ///     start_minute: 9 * 60,
     ///     minutes: 7 * 60 + 30,
     ///     break_minutes: 45,
@@ -110,11 +112,11 @@ impl TimeEntryInput {
     /// # Examples
     ///
     /// ```
-    /// use chrono::NaiveDate;
+    /// use time::Date;
     /// use dto::TimeEntryInput;
     ///
     /// let mut input = TimeEntryInput {
-    ///     date: NaiveDate::from_ymd_opt(2026, 11, 2).unwrap(),
+    ///     date: dto::clock::ymd(2026, 11, 2).unwrap(),
     ///     start_minute: 9 * 60,
     ///     minutes: 7 * 60 + 30,
     ///     break_minutes: 45,
@@ -158,9 +160,11 @@ impl TimeEntryInput {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EntryQuery {
     /// First day, inclusive. Without it the list has no lower bound.
-    pub from: Option<NaiveDate>,
+    #[serde(default, with = "crate::clock::iso_date::option")]
+    pub from: Option<Date>,
     /// Last day, inclusive. Without it the list has no upper bound.
-    pub to: Option<NaiveDate>,
+    #[serde(default, with = "crate::clock::iso_date::option")]
+    pub to: Option<Date>,
 }
 
 /// Parses a clock time `HH:MM` (24-hour) into minutes after midnight.
@@ -440,10 +444,10 @@ pub fn derive_amount(
 /// # Examples
 ///
 /// ```
-/// use chrono::NaiveDate;
+/// use time::Date;
 /// use dto::{overlaps_any, TimeBlock, TimeEntry};
 ///
-/// let date = NaiveDate::from_ymd_opt(2026, 11, 2).unwrap();
+/// let date = dto::clock::ymd(2026, 11, 2).unwrap();
 /// let booked = TimeEntry { id: 1, date, start_minute: Some(540), minutes: 480, break_minutes: 45,
 ///     project_id: Some(1), absence_kind_id: None, note: String::new() };
 /// // 09:00 to 17:15 with the break is taken; 16:00 to 17:00 falls inside it.
@@ -465,8 +469,8 @@ pub fn overlaps_any(block: TimeBlock, entries: &[TimeEntry]) -> bool {
 mod tests {
     use super::*;
 
-    fn date() -> NaiveDate {
-        NaiveDate::from_ymd_opt(2026, 11, 5).unwrap()
+    fn date() -> Date {
+        crate::clock::ymd(2026, 11, 5).unwrap()
     }
 
     fn project_entry(minutes: u32) -> TimeEntryInput {
@@ -570,7 +574,7 @@ mod tests {
     #[test]
     fn query_bounds_are_optional() {
         let parsed: EntryQuery = serde_json::from_str(r#"{"from":"2026-11-01"}"#).unwrap();
-        assert_eq!(parsed.from, NaiveDate::from_ymd_opt(2026, 11, 1));
+        assert_eq!(parsed.from, crate::clock::ymd(2026, 11, 1));
         assert_eq!(parsed.to, None);
     }
 

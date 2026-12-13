@@ -5,10 +5,8 @@ use std::fs;
 
 use anyhow::{Context, Result};
 use sea_orm::{ConnectOptions, Database, DatabaseConnection};
-use sea_orm_migration::MigratorTrait;
 
 use crate::config::DatabaseConfig;
-use crate::migration::Migrator;
 
 /// Connects to the database the configuration names. A SQLite file and its folder are created if missing.
 pub async fn connect_config(config: &DatabaseConfig) -> Result<DatabaseConnection> {
@@ -35,7 +33,7 @@ pub async fn connect(url: &str) -> Result<DatabaseConnection> {
 
 /// Applies every migration that has not run yet.
 pub async fn migrate(conn: &DatabaseConnection) -> Result<()> {
-    Migrator::up(conn, None)
+    crate::migration::up(conn)
         .await
         .context("applying migrations")?;
     Ok(())
@@ -114,7 +112,7 @@ mod postgres_tests {
         migrate(&conn).await.unwrap();
         holiday::ActiveModel {
             user_id: Set("tester".into()),
-            holiday_date: Set(chrono::NaiveDate::from_ymd_opt(2026, 12, 25).unwrap()),
+            holiday_date: Set("2026-12-25".to_string()),
             name: Set("Christmas".into()),
             ..Default::default()
         }

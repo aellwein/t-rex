@@ -1,9 +1,9 @@
 //! Holidays page: the days without working time, per year. Edit or add by hand, or import
 //! the all-day events of an iCalendar (.ics) address.
 
-use chrono::{Datelike, NaiveDate};
 use dioxus::prelude::*;
 use dioxus_i18n::t;
+use dto::clock::DateExt;
 use dto::{Holiday, HolidayInput};
 
 use crate::api;
@@ -53,7 +53,7 @@ pub fn HolidaysPage() -> Element {
 
     let save = move |evt: FormEvent| {
         evt.prevent_default();
-        let Ok(date) = NaiveDate::parse_from_str(date_text().trim(), "%Y-%m-%d") else {
+        let Ok(date) = dto::clock::parse_ymd(date_text().trim()) else {
             failure.set(Some((Failed::Save, invalid_date.clone())));
             return;
         };
@@ -139,7 +139,7 @@ pub fn HolidaysPage() -> Element {
                             {
                                 let id = holiday.id;
                                 let date_value = holiday.date.to_string();
-                                let date_text_shown = holiday.date.format("%d.%m.%Y").to_string();
+                                let date_text_shown = holiday.date.dotted();
                                 let row_name = holiday.name.clone();
                                 let edit_name = holiday.name.clone();
                                 rsx! {

@@ -3,9 +3,9 @@
 //! Work is the time on projects, absences are the time off, and the break is the unpaid
 //! break of the days that have records. Export uses the browser's print dialog ("Save as PDF").
 
+use dto::clock::DateExt;
 use std::collections::BTreeSet;
 
-use chrono::{Datelike, NaiveDate};
 use dioxus::prelude::*;
 use dioxus_i18n::t;
 use dto::calendar::add_months;
@@ -14,6 +14,7 @@ use dto::{
     running_overtime, tracking_start, weekdays_between, AbsenceKind, MonthBalance, Project,
     Settings, TimeEntry,
 };
+use time::Date;
 
 use crate::api;
 use crate::common::prelude::window;
@@ -45,13 +46,13 @@ enum Line {
 /// A period as a predicate over days, with its column or row label.
 struct Period {
     label: String,
-    contains: Box<dyn Fn(NaiveDate) -> bool>,
+    contains: Box<dyn Fn(Date) -> bool>,
 }
 
 /// Sums the minutes of the entries that fall in the period and match `belongs`.
 fn sum_where(
     entries: &[TimeEntry],
-    in_period: &dyn Fn(NaiveDate) -> bool,
+    in_period: &dyn Fn(Date) -> bool,
     belongs: impl Fn(&TimeEntry) -> bool,
 ) -> u32 {
     entries
@@ -63,7 +64,7 @@ fn sum_where(
 
 impl Line {
     /// The minutes of this line in the entries of the period.
-    fn minutes(self, entries: &[TimeEntry], in_period: &dyn Fn(NaiveDate) -> bool) -> u32 {
+    fn minutes(self, entries: &[TimeEntry], in_period: &dyn Fn(Date) -> bool) -> u32 {
         match self {
             Line::Project(id) => sum_where(entries, in_period, |e| e.project_id == Some(id)),
             Line::Absence(id) => sum_where(entries, in_period, |e| e.absence_kind_id == Some(id)),
@@ -271,7 +272,7 @@ pub fn ReportsPage() -> Element {
 
     let mut mode = use_signal(|| Mode::Month);
     let mut year = use_signal(|| STATE.read().selected_date.year());
-    let mut month_pick = use_signal(|| STATE.read().selected_date.month());
+    let mut month_pick = use_signal(|| STATE.read().selected_date.month_number());
 
     let title = t!("report-title");
     let mode_project = t!("report-by-project");
@@ -298,7 +299,7 @@ pub fn ReportsPage() -> Element {
         _ => Vec::new(),
     };
     // Holidays have no target and are left out of the day table.
-    let holidays_now: BTreeSet<NaiveDate> = match &*holidays_res.read() {
+    let holidays_now: BTreeSet<Date> = match &*holidays_res.read() {
         Some(Ok(list)) => list.iter().map(|holiday| holiday.date).collect(),
         _ => BTreeSet::new(),
     };
@@ -319,7 +320,7 @@ pub fn ReportsPage() -> Element {
         Some(Ok(current)) => current.daily_minutes,
         _ => Settings::default().daily_minutes,
     };
-    let today = chrono::Local::now().date_naive();
+    let today = dto::clock::today();
     // Only completed days count: today's target is not due until the day is over.
     let yesterday = today.pred_opt().unwrap_or(today);
     // The balance starts with the first month that has records; earlier months are not tracked.
@@ -328,7 +329,7 @@ pub fn ReportsPage() -> Element {
     let months: Vec<MonthBalance> = (first_year..=today.year())
         .flat_map(|year| (1..=12u32).map(move |month| (year, month)))
         .filter_map(|(year, month)| {
-            let from = NaiveDate::from_ymd_opt(year, month, 1)?;
+            let from = dto::clock::ymd(year, month as u8, 1)?;
             if from > yesterday || from < start_month {
                 return None;
             }
@@ -346,7 +347,7 @@ pub fn ReportsPage() -> Element {
 
     let work_period = sum_where(
         &entries_now,
-        &move |d: NaiveDate| current_mode == Mode::Year || d.year() == selected_year,
+        &move |d: Date| current_mode == Mode::Year || d.year() == selected_year,
         |e| e.project_id.is_some(),
     );
     let carry_label = t!("report-carry-over");
@@ -359,26 +360,26 @@ pub fn ReportsPage() -> Element {
     let month_periods: Vec<Period> = (1..=12u32)
         .map(|m| Period {
             label: month_name(m),
-            contains: Box::new(move |d: NaiveDate| d.year() == selected_year && d.month() == m),
+            contains: Box::new(move |d: Date| d.year() == selected_year && d.month_number() == m),
         })
         .collect();
     let year_periods: Vec<Period> = if years.is_empty() {
         vec![Period {
             label: selected_year.to_string(),
-            contains: Box::new(move |d: NaiveDate| d.year() == selected_year),
+            contains: Box::new(move |d: Date| d.year() == selected_year),
         }]
     } else {
         years
             .iter()
             .map(|&y| Period {
                 label: y.to_string(),
-                contains: Box::new(move |d: NaiveDate| d.year() == y),
+                contains: Box::new(move |d: Date| d.year() == y),
             })
             .collect()
     };
     let year_total = Period {
         label: String::new(),
-        contains: Box::new(move |d: NaiveDate| d.year() == selected_year),
+        contains: Box::new(move |d: Date| d.year() == selected_year),
     };
     let all_total = Period {
         label: String::new(),
@@ -463,11 +464,11 @@ pub fn ReportsPage() -> Element {
         );
         let rows: Vec<Element> = balances
             .iter()
-            .filter(|b| b.date.year() == selected_year && b.date.month() == month_pick())
+            .filter(|b| b.date.year() == selected_year && b.date.month_number() == month_pick())
             // A holiday is left out unless time was booked on it anyway.
             .filter(|b| !holidays_now.contains(&b.date) || b.actual > 0)
             .map(|b| {
-                let date_text = b.date.format("%d.%m.%Y").to_string();
+                let date_text = b.date.dotted();
                 let difference = b.actual as i32 - b.target as i32;
                 let running_value = b.running;
                 rsx! {
@@ -498,7 +499,7 @@ pub fn ReportsPage() -> Element {
     };
 
     // Monthly detail: every booking of the selected month, day by day, then the totals of the month.
-    let in_month = move |d: NaiveDate| d.year() == selected_year && d.month() == month_pick();
+    let in_month = move |d: Date| d.year() == selected_year && d.month_number() == month_pick();
     let details_body = {
         let mut month_entries: Vec<TimeEntry> = entries_now
             .iter()
@@ -529,7 +530,7 @@ pub fn ReportsPage() -> Element {
             let break_label = t!("report-break");
             let totals_title = t!("report-details-totals");
 
-            let mut days: Vec<NaiveDate> = month_entries.iter().map(|entry| entry.date).collect();
+            let mut days: Vec<Date> = month_entries.iter().map(|entry| entry.date).collect();
             days.dedup();
             let day_sections: Vec<Element> = days
                 .iter()
@@ -549,8 +550,8 @@ pub fn ReportsPage() -> Element {
                     let breaks: u32 = day_entries.iter().map(|entry| entry.break_minutes).sum();
                     let heading = format!(
                         "{} {}",
-                        weekdays[day.weekday().num_days_from_monday() as usize],
-                        day.format("%d.%m.%Y")
+                        weekdays[day.days_from_monday() as usize],
+                        day.dotted()
                     );
                     let rows: Vec<Element> = day_entries
                         .iter()
@@ -658,7 +659,7 @@ pub fn ReportsPage() -> Element {
             // Target: working days of the month (no weekends, no holidays) times the daily working time.
             // Actual: project work plus paid absence, as in the balance table.
             let month_start =
-                NaiveDate::from_ymd_opt(selected_year, month_pick(), 1).unwrap_or(today);
+                dto::clock::ymd(selected_year, month_pick() as u8, 1).unwrap_or(today);
             let month_end = add_months(month_start, 1).pred_opt().unwrap_or(month_start);
             let target = weekdays_between(month_start, month_end, &holidays_now) * daily;
             let actual = actual_minutes(&entries_now, &kinds_now, month_start, month_end);
@@ -712,7 +713,7 @@ pub fn ReportsPage() -> Element {
                 let lines = visible_lines(&projects_now, &kinds_now, &entries_now, &month_periods);
                 let total = Period {
                     label: t!("report-total"),
-                    contains: Box::new(move |d: NaiveDate| d.year() == selected_year),
+                    contains: Box::new(move |d: Date| d.year() == selected_year),
                 };
                 table_by_line(
                     &lines,

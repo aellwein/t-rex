@@ -1,13 +1,13 @@
 //! Time entry persistence.
 
 use anyhow::Result;
-use chrono::NaiveDate;
 use dto::{Page, TimeEntry, TimeEntryInput};
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, IntoActiveModel, QueryFilter,
     QueryOrder, Set,
     sea_query::{Expr, ExprTrait},
 };
+use time::Date;
 
 use crate::entity::time_entry::{ActiveModel, Column, Entity as Entries, Model};
 use crate::store::{Window, fetch_window, page};
@@ -16,7 +16,7 @@ use crate::store::{Window, fetch_window, page};
 fn from_model(model: Model) -> Result<TimeEntry> {
     Ok(TimeEntry {
         id: model.id,
-        date: model.entry_date,
+        date: dto::clock::parse_ymd(&model.entry_date)?,
         minutes: u32::try_from(model.minutes)?,
         project_id: model.project_id,
         absence_kind_id: model.absence_kind_id,
@@ -30,14 +30,14 @@ fn from_model(model: Model) -> Result<TimeEntry> {
 pub async fn list(
     conn: &DatabaseConnection,
     user: &str,
-    from: NaiveDate,
-    to: NaiveDate,
+    from: Date,
+    to: Date,
     window: Window,
 ) -> Result<Page<TimeEntry>> {
     let select = Entries::find()
         .filter(Column::UserId.eq(user))
-        .filter(Column::EntryDate.gte(from))
-        .filter(Column::EntryDate.lte(to))
+        .filter(Column::EntryDate.gte(dto::clock::format_ymd(from)))
+        .filter(Column::EntryDate.lte(dto::clock::format_ymd(to)))
         .order_by_asc(Column::EntryDate)
         .order_by_asc(Column::Id);
     let (models, total) = fetch_window(select, conn, window).await?;
@@ -61,7 +61,7 @@ pub async fn get(conn: &DatabaseConnection, user: &str, id: i64) -> Result<Optio
 fn active_from_input(user: &str, input: &TimeEntryInput) -> ActiveModel {
     ActiveModel {
         user_id: Set(user.to_string()),
-        entry_date: Set(input.date),
+        entry_date: Set(dto::clock::format_ymd(input.date)),
         minutes: Set(i64::from(input.minutes)),
         project_id: Set(input.project_id),
         absence_kind_id: Set(input.absence_kind_id),
@@ -115,7 +115,7 @@ pub async fn update(
 pub async fn overlaps(
     conn: &DatabaseConnection,
     user: &str,
-    date: NaiveDate,
+    date: Date,
     start: u32,
     end: u32,
     except: Option<i64>,
@@ -125,7 +125,7 @@ pub async fn overlaps(
         .add(Expr::col(Column::BreakMinutes));
     let found = Entries::find()
         .filter(Column::UserId.eq(user))
-        .filter(Column::EntryDate.eq(date))
+        .filter(Column::EntryDate.eq(dto::clock::format_ymd(date)))
         .filter(Column::StartMinute.is_not_null())
         .filter(Column::StartMinute.lt(i64::from(end)))
         .filter(block_end.gt(i64::from(start)))
@@ -152,11 +152,11 @@ mod tests {
     use crate::store::{Table, owned_exists, projects, test_db};
     use dto::ProjectInput;
 
-    fn day(day: u32) -> NaiveDate {
-        NaiveDate::from_ymd_opt(2026, 11, day).unwrap()
+    fn day(day: u32) -> Date {
+        dto::clock::ymd(2026, 11, day as u8).unwrap()
     }
 
-    fn project_entry(date: NaiveDate, project_id: i64, minutes: u32) -> TimeEntryInput {
+    fn project_entry(date: Date, project_id: i64, minutes: u32) -> TimeEntryInput {
         TimeEntryInput {
             date,
             start_minute: 0,
@@ -211,7 +211,7 @@ mod tests {
         create(&conn, "alex", &project_entry(day(30), pid, 30))
             .await
             .unwrap();
-        let december = NaiveDate::from_ymd_opt(2026, 12, 1).unwrap();
+        let december = dto::clock::ymd(2026, 12, 1).unwrap();
         create(&conn, "alex", &project_entry(december, pid, 30))
             .await
             .unwrap();
@@ -220,7 +220,7 @@ mod tests {
             .await
             .unwrap()
             .items;
-        let dates: Vec<NaiveDate> = found.iter().map(|e| e.date).collect();
+        let dates: Vec<Date> = found.iter().map(|e| e.date).collect();
         assert_eq!(dates, vec![day(1), day(15), day(30)]);
     }
 

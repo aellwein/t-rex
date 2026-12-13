@@ -23,6 +23,10 @@ use clap::{CommandFactory, Parser};
 
 /// Entry point: answers shell completion requests, parses the arguments and runs the command. An error is printed to stderr and gives exit code 1.
 fn main() -> ExitCode {
+    // The local time zone is read before anything else runs, while the process is single-threaded.
+    dto::clock::set_local_offset(
+        time::UtcOffset::current_local_offset().unwrap_or(time::UtcOffset::UTC),
+    );
     // Answers shell completion requests (COMPLETE=bash|zsh|... t-rex) and exits when one is made.
     clap_complete::CompleteEnv::with_factory(cli::Cli::command).complete();
     let cli = cli::Cli::parse();

@@ -1,9 +1,9 @@
 //! Runs a parsed command against the server.
 
+use dto::clock::DateExt;
 use std::{env, fs, process};
 
 use anyhow::{Context, Result, anyhow, bail};
-use chrono::{DateTime, Datelike, Local, NaiveDate};
 use dto::{
     AbsenceKind, AbsenceKindInput, BlockError, DurationUnit, Holiday, HolidayImport,
     HolidayImportResult, HolidayImportText, HolidayInput, Language, PendingStart, Project,
@@ -11,6 +11,7 @@ use dto::{
     duration_minutes, format_clock, parse_clock, parse_signed_hours, resolve_block,
 };
 use reqwest::Method;
+use time::Date;
 
 use crate::{
     cli::{
@@ -312,13 +313,9 @@ fn absence_id(client: &Client, reference: &str) -> Result<i64> {
 
 /// Formats an RFC 3339 timestamp as local date and time. Falls back to the text if it does not parse.
 fn local_time(text: &str) -> String {
-    DateTime::parse_from_rfc3339(text)
-        .map(|time| {
-            time.with_timezone(&Local)
-                .format("%Y-%m-%d %H:%M")
-                .to_string()
-        })
-        .unwrap_or_else(|_| text.to_string())
+    dto::clock::parse_rfc3339(text)
+        .map(dto::clock::local_minute)
+        .unwrap_or_else(|| text.to_string())
 }
 
 /// A number that matches an id wins. Otherwise the name is matched in any case; an ambiguous or unknown name is an error.
@@ -458,7 +455,7 @@ fn list_entries(client: &Client, options: ListOptions) -> Result<()> {
         (None, false) => Some(Template::parse(DEFAULT_FORMAT)?),
     };
 
-    let today = Local::now().date_naive();
+    let today = dto::clock::today();
     let from = match options.from {
         Some(text) => parse_date(&text)?,
         None => today.with_day(1).context("invalid date")?,
@@ -518,7 +515,7 @@ fn list_entries(client: &Client, options: ListOptions) -> Result<()> {
 fn add_entry(client: &Client, fields: EntryFields) -> Result<()> {
     let date = match &fields.date {
         Some(text) => parse_date(text)?,
-        None => Local::now().date_naive(),
+        None => dto::clock::today(),
     };
     let settings: Settings = client.get("/api/v1/settings")?;
     let pending: Option<PendingStart> = client.get("/api/v1/pending-start")?;
@@ -672,13 +669,10 @@ fn pending(client: &Client, command: PendingCommand) -> Result<()> {
         PendingCommand::Start { time } => {
             let start_minute = match time {
                 Some(text) => parse_clock(&text).context("the time must be HH:MM")?,
-                None => {
-                    let now = Local::now();
-                    now.hour_minute()
-                }
+                None => dto::clock::now_local().hour_minute(),
             };
             let pending = PendingStart {
-                date: Local::now().date_naive(),
+                date: dto::clock::today(),
                 start_minute,
             };
             let saved: PendingStart =
@@ -703,10 +697,9 @@ trait HourMinute {
     fn hour_minute(&self) -> u32;
 }
 
-impl HourMinute for chrono::DateTime<Local> {
+impl HourMinute for time::OffsetDateTime {
     fn hour_minute(&self) -> u32 {
-        use chrono::Timelike;
-        self.hour() * 60 + self.minute()
+        self.hour() as u32 * 60 + self.minute() as u32
     }
 }
 
@@ -716,7 +709,7 @@ impl HourMinute for chrono::DateTime<Local> {
 fn holiday(client: &Client, command: HolidayCommand) -> Result<()> {
     match command {
         HolidayCommand::List { year } => {
-            let year = year.unwrap_or_else(|| Local::now().year());
+            let year = year.unwrap_or_else(|| dto::clock::today().year());
             let holidays: Vec<Holiday> = client.get_all("/api/v1/holidays")?;
             let rows: Vec<Vec<String>> = holidays
                 .iter()
@@ -925,19 +918,19 @@ fn token(client: &Client, command: TokenCommand) -> Result<()> {
 // ---- date helpers --------------------------------------------------------------------------
 
 /// Parses a `YYYY-MM-DD` date, with an error that shows the expected form.
-fn parse_date(text: &str) -> Result<NaiveDate> {
-    NaiveDate::parse_from_str(text.trim(), "%Y-%m-%d")
+fn parse_date(text: &str) -> Result<Date> {
+    dto::clock::parse_ymd(text.trim())
         .with_context(|| format!("\"{text}\" is not a date; use YYYY-MM-DD"))
 }
 
 /// The last day of the month that `day` is in.
-fn last_day_of_month(day: NaiveDate) -> NaiveDate {
-    let (year, month) = if day.month() == 12 {
+fn last_day_of_month(day: Date) -> Date {
+    let (year, month) = if day.month_number() == 12 {
         (day.year() + 1, 1)
     } else {
-        (day.year(), day.month() + 1)
+        (day.year(), day.month_number() as u8 + 1)
     };
-    NaiveDate::from_ymd_opt(year, month, 1)
+    dto::clock::ymd(year, month, 1)
         .and_then(|first| first.pred_opt())
         .unwrap_or(day)
 }
@@ -953,7 +946,7 @@ mod tests {
     fn saved_record() -> TimeEntry {
         TimeEntry {
             id: 7,
-            date: NaiveDate::from_ymd_opt(2026, 11, 5).unwrap(),
+            date: dto::clock::ymd(2026, 11, 5).unwrap(),
             start_minute: Some(9 * 60),
             minutes: 450,
             break_minutes: 45,
@@ -1047,15 +1040,15 @@ mod tests {
 
     #[test]
     fn last_day_handles_february_and_december() {
-        let feb = NaiveDate::from_ymd_opt(2028, 2, 1).unwrap();
+        let feb = dto::clock::ymd(2028, 2, 1).unwrap();
         assert_eq!(
             last_day_of_month(feb),
-            NaiveDate::from_ymd_opt(2028, 2, 29).unwrap()
+            dto::clock::ymd(2028, 2, 29).unwrap()
         );
-        let dec = NaiveDate::from_ymd_opt(2026, 12, 1).unwrap();
+        let dec = dto::clock::ymd(2026, 12, 1).unwrap();
         assert_eq!(
             last_day_of_month(dec),
-            NaiveDate::from_ymd_opt(2026, 12, 31).unwrap()
+            dto::clock::ymd(2026, 12, 31).unwrap()
         );
     }
 
@@ -1074,12 +1067,11 @@ mod tests {
 #[cfg(test)]
 mod sort_tests {
     use super::*;
-    use chrono::NaiveDate;
 
     fn entry(id: i64, day: u32, start: Option<u32>, minutes: u32) -> TimeEntry {
         TimeEntry {
             id,
-            date: NaiveDate::from_ymd_opt(2026, 11, day).unwrap(),
+            date: dto::clock::ymd(2026, 11, day as u8).unwrap(),
             start_minute: start,
             minutes,
             break_minutes: 0,

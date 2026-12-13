@@ -20,11 +20,11 @@ axum = { version = "0.8.9", default-features = false, features = [
     "http2",
     "original-uri",
 ] }
-chrono = { version = "0.4.45" }
+async-trait = "0.1"
+time = { version = "0.3", features = ["local-offset", "serde", "macros", "formatting", "parsing"] }
 reqwest = "0.13.5"
-icalendar = "0.17"
-sea-orm-migration = { version = "2.0.4", default-features = false, features = ["sqlx-postgres", "sqlx-sqlite"] }
-sea-orm = { version = "2.0.4", default-features = false, features = ["sqlx-sqlite", "sqlx-postgres", "runtime-tokio-rustls", "macros", "with-chrono"] }
+ical = "0.11"
+sea-orm = { version = "2.0.4", default-features = false, features = ["sqlx-sqlite", "sqlx-postgres", "runtime-tokio-rustls", "macros"] }
 url = "2"
 sha2 = "0.11"
 base64 = "0.23"

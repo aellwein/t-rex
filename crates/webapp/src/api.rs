@@ -4,7 +4,6 @@
 
 use std::fmt;
 
-use chrono::NaiveDate;
 use dto::{
     AbsenceKind, AbsenceKindInput, ErrorBody, Holiday, HolidayImport, HolidayImportResult,
     HolidayImportText, HolidayInput, Me, Page, PendingStart, Project, ProjectInput, Settings,
@@ -12,6 +11,7 @@ use dto::{
 };
 use gloo_net::http::{Request, Response};
 use serde::de::DeserializeOwned;
+use time::Date;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 /// Why a request failed. The message is shown to the user, as it is.
@@ -190,7 +190,7 @@ pub async fn import_holiday_text(text: &str) -> ApiResult<HolidayImportResult> {
 // Time entries
 
 /// Entries from `from` to `to`, both days included.
-pub async fn list_entries(from: NaiveDate, to: NaiveDate) -> ApiResult<Vec<TimeEntry>> {
+pub async fn list_entries(from: Date, to: Date) -> ApiResult<Vec<TimeEntry>> {
     list_all(&format!("/api/v1/time-entries?from={from}&to={to}")).await
 }
 

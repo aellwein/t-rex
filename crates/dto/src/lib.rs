@@ -31,6 +31,7 @@
 
 pub mod absence;
 pub mod calendar;
+pub mod clock;
 pub mod entry;
 pub mod error;
 pub mod holiday;

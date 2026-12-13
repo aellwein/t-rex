@@ -34,6 +34,11 @@ pub static STATE: GlobalSignal<AppState> = Signal::global(AppState::default);
 
 /// Starts the app in the browser.
 fn main() {
+    // The browser reports its offset from UTC in minutes, with the opposite sign.
+    let minutes_west = js_sys::Date::new_0().get_timezone_offset() as i32;
+    let offset =
+        time::UtcOffset::from_whole_seconds(-minutes_west * 60).unwrap_or(time::UtcOffset::UTC);
+    dto::clock::set_local_offset(offset);
     dioxus::logger::init(Level::INFO).expect("unable to init logger");
     dioxus::launch(App);
 }
