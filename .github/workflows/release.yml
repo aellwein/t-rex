@@ -177,6 +177,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -210,10 +211,21 @@ jobs:
             --local-user "${GPG_KEY}" --armor --detach-sign --output "${chart}.asc" "${chart}"
           gpg --batch --verify "${chart}.asc" "${chart}"
 
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      # Keyless signature bundle, verifiable against this workflow's identity in GitHub Actions.
+      - name: Sign the chart with Sigstore
+        env:
+          VERSION: ${{ needs.check_tag.outputs.version }}
+        run: |
+          chart="dist/${CHART_NAME}-${VERSION}.tgz"
+          cosign sign-blob --yes --bundle "${chart}.sigstore.json" "${chart}"
+
       - name: Attach the signed chart to the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.check_tag.outputs.version }}
         run: |
           gh release view "${VERSION}" > /dev/null 2>&1 || gh release create "${VERSION}" --verify-tag --draft
-          gh release upload "${VERSION}" "dist/${CHART_NAME}-${VERSION}.tgz" "dist/${CHART_NAME}-${VERSION}.tgz.asc" --clobber
+          gh release upload "${VERSION}" "dist/${CHART_NAME}-${VERSION}.tgz" "dist/${CHART_NAME}-${VERSION}.tgz.asc" "dist/${CHART_NAME}-${VERSION}.tgz.sigstore.json" --clobber
