@@ -70,6 +70,10 @@ jobs:
           T_REX_SKIP_WEBAPP: "1"
         run: cargo clippy --workspace --all-targets -- -D warnings
 
+      # Keeps the fuzz target compiling. Running it is done with cargo-fuzz on nightly.
+      - name: Fuzz targets build
+        run: cargo check --manifest-path fuzz/Cargo.toml
+
       - name: Test
         env:
           T_REX_SKIP_WEBAPP: "1"
