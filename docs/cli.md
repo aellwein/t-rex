@@ -22,21 +22,29 @@ t-rex logout
 
 ## Commands
 
-| Command | Purpose |
-|---------|---------|
-| `login [--device NAME]` | Sign in through the browser and save a token |
-| `logout` | Revoke this computer's token and forget it |
-| `whoami` | Show the signed-in account and the server version |
-| `project list` / `add NAME [--color HEX] [--archived]` / `edit PROJECT [--name] [--color] [--archive\|--unarchive]` / `remove PROJECT` | Projects, by name or id |
-| `absence list` / `add NAME [--color HEX] [--unpaid]` / `edit ABSENCE [--name] [--color] [--paid\|--unpaid]` / `remove ABSENCE` | Absence kinds, by name or id |
-| `entry list [--from DATE] [--to DATE] [--sort COLUMN] [--reverse] [--limit N] [--offset N] [--all] [--format FORMAT]` | Time records of a period, by default the current month, 10 per page |
-| `entry add` / `entry edit ID` | Give two of `--start`, `--end`, `--duration`; the third is worked out |
-| `entry remove ID` | Delete a time record |
-| `pending show` / `start [--time HH:MM]` / `clear` | The start of work that has no record yet |
-| `holiday list [--year YEAR]` / `add DATE NAME` / `edit ID` / `remove ID` | Holidays |
-| `holiday import URL` / `import-file PATH` | Import the all-day events of an `.ics` file |
-| `settings show` / `settings set KEY VALUE` | Settings: `daily-hours`, `break`, `language`, `theme`, `show-email`, `carry-over` |
-| `token list` / `remove ID` | Tokens of the account |
+| Command                                                  | Purpose                                                   |
+| -------------------------------------------------------- | --------------------------------------------------------- |
+| `login [--device NAME]`                                  | Sign in through the browser and save a token              |
+| `logout`                                                 | Revoke this computer's token and forget it                |
+| `whoami`                                                 | Show the signed-in account and the server version         |
+| `project list` / `add NAME [--color HEX] [--archived]` / | Projects, by name or id                                   |
+| `edit PROJECT [--name] [--color] [--archive\|--unarchive]` |                                                           |
+| / `remove PROJECT`                                       |                                                           |
+| `absence list` / `add NAME [--color HEX] [--unpaid]` /   | Absence kinds, by name or id                              |
+| `edit ABSENCE [--name] [--color] [--paid\|--unpaid]` /   |                                                           |
+| `remove ABSENCE`                                         |                                                           |
+| `entry list [--from DATE] [--to DATE] [--sort COLUMN] [--reverse] [--limit N] [--offset N] [--all] [--format FORMAT]` | Time records of a period, by default the current month,   |
+|                                                          | 10 per page                                               |
+| `entry add` / `entry edit ID`                            | Give two of `--start`, `--end`, `--duration`; the third   |
+|                                                          | is worked out                                             |
+| `entry remove ID`                                        | Delete a time record                                      |
+| `pending show` / `start [--time HH:MM]` / `clear`        | The start of work that has no record yet                  |
+| `holiday list [--year YEAR]` / `add DATE NAME` /         | Holidays                                                  |
+| `edit ID` / `remove ID`                                  |                                                           |
+| `holiday import URL` / `import-file PATH`                | Import the all-day events of an `.ics` file               |
+| `settings show` / `settings set KEY VALUE`               | Settings: `daily-hours`, `break`, `language`, `theme`,    |
+|                                                          | `show-email`, `carry-over`                                |
+| `token list` / `remove ID`                               | Tokens of the account                                     |
 
 Time values accept several forms:
 
@@ -89,11 +97,11 @@ The code expires after 2 minutes and works once. The client waits up to 5 minute
 
 The server address and token live in `config.toml` in the user's config folder:
 
-| OS | Path |
-|----|------|
-| Linux | `~/.config/t-rex/config.toml` |
-| macOS | `~/Library/Application Support/t-rex/config.toml` |
-| Windows | `%APPDATA%\t-rex\config.toml` |
+| OS      | Path                                              |
+| ------- | ------------------------------------------------- |
+| Linux   | `~/.config/t-rex/config.toml`                     |
+| macOS   | `~/Library/Application Support/t-rex/config.toml` |
+| Windows | `%APPDATA%\t-rex\config.toml`                     |
 
 On Unix the file is readable only by its owner, because it holds the token. `T_REX_SERVER` or `--server` overrides the saved address.
 

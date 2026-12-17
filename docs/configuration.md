@@ -4,17 +4,25 @@ The server reads its settings from environment variables. A `.env` file in the w
 
 ## Server
 
-| Variable | Required | Default | Purpose |
-|----------|----------|---------|---------|
-| `ISSUER` | yes | | Base URL of the OpenID Connect provider. The server reads its discovery document at startup. |
-| `CLIENT_ID` | yes | | Client id registered at the provider. |
-| `CLIENT_SECRET` | yes | | Client secret registered at the provider. |
-| `COOKIE_SECRET` | yes | | Key that encrypts the session cookie. Use a long random value of at least 32 bytes, and keep it stable across restarts and instances. |
-| `APP_URL` | no | `http://localhost:8080` | Public address of the app. The login callback is `<APP_URL>/auth/callback`, so it must match the redirect URI registered at the provider. |
-| `DATABASE_URL` | no | unset | `postgres://USER@HOST:PORT/DB` for Postgres, or `sqlite://PATH`. Unset means SQLite at `T_REX_DB_PATH`. |
-| `DATABASE_PASSWORD` | no | unset | Postgres password. Never put it in `DATABASE_URL`: the server refuses that. |
-| `T_REX_DB_PATH` | no | `~/.t-rex/t-rex.db` | SQLite file, used when `DATABASE_URL` is not set. The folder is created on first start. |
-| `RUST_LOG` | no | | Log level, for example `info` or `debug`. |
+| Variable            | Required | Default                 | Purpose                                                   |
+| ------------------- | -------- | ----------------------- | --------------------------------------------------------- |
+| `ISSUER`            | yes      |                         | Base URL of the OpenID Connect provider. The server reads |
+|                     |          |                         | its discovery document at startup.                        |
+| `CLIENT_ID`         | yes      |                         | Client id registered at the provider.                     |
+| `CLIENT_SECRET`     | yes      |                         | Client secret registered at the provider.                 |
+| `COOKIE_SECRET`     | yes      |                         | Key that encrypts the session cookie. Use a long random   |
+|                     |          |                         | value of at least 32 bytes, and keep it stable across     |
+|                     |          |                         | restarts and instances.                                   |
+| `APP_URL`           | no       | `http://localhost:8080` | Public address of the app. The login callback is          |
+|                     |          |                         | `<APP_URL>/auth/callback`, so it must match the redirect  |
+|                     |          |                         | URI registered at the provider.                           |
+| `DATABASE_URL`      | no       | unset                   | `postgres://USER@HOST:PORT/DB` for Postgres, or           |
+|                     |          |                         | `sqlite://PATH`. Unset means SQLite at `T_REX_DB_PATH`.   |
+| `DATABASE_PASSWORD` | no       | unset                   | Postgres password. Never put it in `DATABASE_URL`: the    |
+|                     |          |                         | server refuses that.                                      |
+| `T_REX_DB_PATH`     | no       | `~/.t-rex/t-rex.db`     | SQLite file, used when `DATABASE_URL` is not set. The     |
+|                     |          |                         | folder is created on first start.                         |
+| `RUST_LOG`          | no       |                         | Log level, for example `info` or `debug`.                 |
 
 The server listens on `0.0.0.0:8080`. Put a reverse proxy or an ingress in front of it for TLS.
 
@@ -33,9 +41,10 @@ Migrations run automatically on every start and are tracked in the `seaql_migrat
 
 These variables affect `cargo build` and `cargo run`, not the running server.
 
-| Variable | Purpose |
-|----------|---------|
-| `T_REX_SKIP_WEBAPP` | Set to any value to skip building the web app and reuse the last build. See [development.md](development.md#building). |
+| Variable            | Purpose                                                                                        |
+| ------------------- | ---------------------------------------------------------------------------------------------- |
+| `T_REX_SKIP_WEBAPP` | Set to any value to skip building the web app and reuse the last build. See                    |
+|                     | [development.md](development.md#building).                                                     |
 
 ## Examples
 
