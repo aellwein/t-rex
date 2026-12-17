@@ -242,15 +242,17 @@ jobs:
           gh release upload "${VERSION}" "dist/${CHART_NAME}-${VERSION}.tgz" "dist/${CHART_NAME}-${VERSION}.tgz.asc" "dist/${CHART_NAME}-${VERSION}.tgz.sigstore.json" --clobber
 
   # SLSA provenance for the chart, uploaded to the release as an *.intoto.jsonl asset.
-  # The generator must be referenced by its version tag, not a commit SHA.
+  # Pinned by commit SHA (v2.1.0). The generator is compiled from source because a
+  # downloaded generator is looked up by tag, which a SHA pin does not provide.
   provenance:
     needs: [check_tag, attach_signed_chart]
     permissions:
       actions: read
       contents: write
       id-token: write
-    uses: slsa-framework/slsa-github-generator/.github/workflows/generator_generic_slsa3.yml@v2.1.0
+    uses: slsa-framework/slsa-github-generator/.github/workflows/generator_generic_slsa3.yml@f7dd8c54c2067bafc12ca7a55595d5ee9b75204a # v2.1.0
     with:
       base64-subjects: ${{ needs.attach_signed_chart.outputs.hashes }}
       upload-assets: true
       upload-tag-name: ${{ needs.check_tag.outputs.version }}
+      compile-generator: true
