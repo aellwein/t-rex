@@ -178,6 +178,8 @@ jobs:
     permissions:
       contents: write
       id-token: write
+    outputs:
+      hashes: ${{ steps.subjects.outputs.hashes }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -192,6 +194,15 @@ jobs:
           yq -e -i ".appVersion = \"${VERSION}\" | .version = \"${VERSION}\"" chart/Chart.yaml
           yq -e -i ".image.hash = \"${DIGEST}\"" chart/values.yaml
           helm package chart --destination dist
+
+      # Digest of the packaged chart, in the format the provenance job expects (sha256sum output, base64 encoded).
+      - name: Hash the chart for provenance
+        id: subjects
+        env:
+          VERSION: ${{ needs.check_tag.outputs.version }}
+        run: |
+          cd dist
+          echo "hashes=$(sha256sum "${CHART_NAME}-${VERSION}.tgz" | base64 -w0)" >> "$GITHUB_OUTPUT"
 
       - name: Import GPG key
         id: gpg
@@ -229,3 +240,17 @@ jobs:
         run: |
           gh release view "${VERSION}" > /dev/null 2>&1 || gh release create "${VERSION}" --verify-tag --draft
           gh release upload "${VERSION}" "dist/${CHART_NAME}-${VERSION}.tgz" "dist/${CHART_NAME}-${VERSION}.tgz.asc" "dist/${CHART_NAME}-${VERSION}.tgz.sigstore.json" --clobber
+
+  # SLSA provenance for the chart, uploaded to the release as an *.intoto.jsonl asset.
+  # The generator must be referenced by its version tag, not a commit SHA.
+  provenance:
+    needs: [check_tag, attach_signed_chart]
+    permissions:
+      actions: read
+      contents: write
+      id-token: write
+    uses: slsa-framework/slsa-github-generator/.github/workflows/generator_generic_slsa3.yml@v2.1.0
+    with:
+      base64-subjects: ${{ needs.attach_signed_chart.outputs.hashes }}
+      upload-assets: true
+      upload-tag-name: ${{ needs.check_tag.outputs.version }}
