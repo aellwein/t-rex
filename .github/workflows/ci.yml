@@ -93,11 +93,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # Pinned to a dated nightly. The nightly of 2026-12-16 cannot build serde_core 1.0.230 with the
+      # sanitizer flags, so the fuzz build failed. Move this date forward only after a local
+      # `cargo +nightly-<date> fuzz build decode_dto` succeeds.
       # Pinned to master, as the action's README recommends for an explicit toolchain input.
       - name: Install Rust nightly
         uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
-          toolchain: nightly
+          toolchain: nightly-2026-11-13
 
       - name: Install cargo-fuzz
         uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
@@ -107,7 +110,7 @@ jobs:
       # Ten minutes of fuzzing is not a guarantee, but it catches the common decoder panics early.
       # A crash is saved as an artifact, so it can be reproduced and turned into a seed.
       - name: Fuzz decode_dto
-        run: cargo +nightly fuzz run decode_dto -- -max_total_time=600
+        run: cargo +nightly-2026-11-13 fuzz run decode_dto -- -max_total_time=600
 
       - name: Upload crash artifacts
         if: failure()
