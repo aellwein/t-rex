@@ -35,6 +35,17 @@ TEST_POSTGRES_URL=postgres://user:pass@localhost:5432/t_rex_test cargo test -p s
 
 The database must be empty: the test creates the tables and adds a row.
 
+## Fuzzing
+
+The decoders of the shared types are fuzzed with [cargo-fuzz](https://rust-fuzz.github.io/book/cargo-fuzz.html). The target is `fuzz/fuzz_targets/decode_dto.rs`. It needs the nightly toolchain and `cargo install cargo-fuzz`:
+
+```sh
+cargo +nightly fuzz run decode_dto                          # runs until stopped
+cargo +nightly fuzz run decode_dto -- -max_total_time=600   # ten minutes
+```
+
+The seed inputs in `crates/dto/tests/decode_seeds.rs` run on every `cargo test`, so a decoder that panics on a seed fails CI. A crash found by the fuzzer is saved in `fuzz/artifacts/decode_dto`. Reproduce it with `cargo +nightly fuzz run decode_dto fuzz/artifacts/decode_dto/<file>`, fix the decoder, and add the input to the seeds in `decode_seeds.rs`.
+
 ## Formatting and lints
 
 The workspace has `rustfmt.toml` (import and module ordering). Before committing:
