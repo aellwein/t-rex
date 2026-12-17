@@ -110,7 +110,9 @@ jobs:
       # Ten minutes of fuzzing is not a guarantee, but it catches the common decoder panics early.
       # A crash is saved as an artifact, so it can be reproduced and turned into a seed.
       - name: Fuzz decode_dto
-        run: cargo +nightly-2026-11-13 fuzz run decode_dto -- -max_total_time=600
+        # The cargo-fuzz binary from install-action is a musl build, and it defaults to its own target.
+        # Passing the GNU target keeps the fuzz build on the runner's glibc target.
+        run: cargo +nightly-2026-11-13 fuzz run --target x86_64-unknown-linux-gnu decode_dto -- -max_total_time=600
 
       - name: Upload crash artifacts
         if: failure()
