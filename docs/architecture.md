@@ -6,25 +6,27 @@ t-rex is a time recording app. A Rust server serves a REST API and a single-page
 
 All crates live under `crates/`. The root `Cargo.toml` defines the workspace and its members.
 
-| Crate     | Role |
-|-----------|------|
-| `crates/dto/`    | Request and response types, validation and calendar rules. Shared by the server and the WASM web app, so it has no server dependencies. |
-| `crates/server/` | Axum HTTP server: REST API under `/api/v1`, OIDC login, persistence through SeaORM, serves the web app. |
-| `crates/webapp/` | Dioxus single-page app compiled to WASM. Responsive, runs in the browser. |
-| `crates/cli/`    | The `t-rex` command line client (clap). Calls the REST API with a token. |
+| Crate            | Role                                                                                              |
+| ---------------- | ------------------------------------------------------------------------------------------------- |
+| `crates/dto/`    | Request and response types, validation and calendar rules. Shared by the server and the WASM web  |
+|                  | app, so it has no server dependencies.                                                            |
+| `crates/server/` | Axum HTTP server: REST API under `/api/v1`, OIDC login, persistence through SeaORM, serves the    |
+|                  | web app.                                                                                          |
+| `crates/webapp/` | Dioxus single-page app compiled to WASM. Responsive, runs in the browser.                         |
+| `crates/cli/`    | The `t-rex` command line client (clap). Calls the REST API with a token.                          |
 
 Inside `crates/server/src`:
 
-| Module       | Role |
-|--------------|------|
+| Module       | Role                                                                                                 |
+| ------------ | ---------------------------------------------------------------------------------------------------- |
 | `main.rs`    | Reads the OIDC settings, connects and migrates the database, builds the router and starts listening. |
-| `config.rs`  | Reads the database settings from the environment (`DATABASE_URL`, `T_REX_DB_PATH`, ...). |
-| `db.rs`      | Opens the connection (SQLite or Postgres) and runs the migrations. |
-| `api/`       | HTTP handlers, one module per resource. Turns store results into JSON and errors into status codes. |
-| `store/`     | Database queries. Handlers call the store; the store knows nothing about HTTP. |
-| `entity/`    | SeaORM models of the tables. |
-| `migration/` | Schema changes as SeaORM migrations. |
-| `embed.rs`   | Serves the embedded web app and redirects signed-out browsers to sign-in. |
+| `config.rs`  | Reads the database settings from the environment (`DATABASE_URL`, `T_REX_DB_PATH`, ...).             |
+| `db.rs`      | Opens the connection (SQLite or Postgres) and runs the migrations.                                   |
+| `api/`       | HTTP handlers, one module per resource. Turns store results into JSON and errors into status codes.  |
+| `store/`     | Database queries. Handlers call the store; the store knows nothing about HTTP.                       |
+| `entity/`    | SeaORM models of the tables.                                                                         |
+| `migration/` | Schema changes as SeaORM migrations.                                                                 |
+| `embed.rs`   | Serves the embedded web app and redirects signed-out browsers to sign-in.                            |
 
 ## Request flow
 

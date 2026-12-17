@@ -8,14 +8,14 @@ Track the time you spend on projects and your time off (absences), day by day. A
 
 ## Layout
 
-| Path          | What it is |
-|---------------|------------|
-| `crates/dto/`        | Data transfer objects and calendar rules, shared by server and web app (no server dependencies). |
-| `crates/server/`     | Axum REST API under `/api/v1`, SQLite or Postgres through SeaORM, OIDC login, serves the web app. |
-| `crates/webapp/`     | Dioxus WASM client (single page app, responsive). |
-| `crates/cli/`        | Command line client `t-rex` (clap), talks to the REST API. |
-| `chart/`      | Helm chart to run the server on Kubernetes. |
-| `docs/`       | Documentation, see below. |
+| Path             | What it is                                                                                        |
+| ---------------- | ------------------------------------------------------------------------------------------------- |
+| `crates/dto/`    | Data transfer objects and calendar rules, shared by server and web app (no server dependencies).  |
+| `crates/server/` | Axum REST API under `/api/v1`, SQLite or Postgres through SeaORM, OIDC login, serves the web app. |
+| `crates/webapp/` | Dioxus WASM client (single page app, responsive).                                                 |
+| `crates/cli/`    | Command line client `t-rex` (clap), talks to the REST API.                                        |
+| `chart/`         | Helm chart to run the server on Kubernetes.                                                       |
+| `docs/`          | Documentation, see below.                                                                         |
 
 ## Quick start
 
@@ -44,11 +44,19 @@ See [chart/README.md](chart/README.md) for the values. Use `oidc.existingSecret`
 
 ## Documentation
 
+The full index is in [docs/README.md](docs/README.md). The main pages:
+
 - [Architecture](docs/architecture.md): how the crates fit together, authentication, storage and the domain rules.
 - [REST API](docs/api.md): endpoints, paging and the stable `/api/v1` contract.
 - [Command line](docs/cli.md): the `t-rex` client, sign-in, tokens and shell completion.
 - [Configuration](docs/configuration.md): environment variables of the server.
+- [Changelog](CHANGELOG.md): what changed in each release.
 - [Development](docs/development.md): building, tests, formatting and changing the API or schema.
+
+## Contributing and security
+
+- [Contributing](CONTRIBUTING.md): how to report bugs, what a change needs and how to open a pull request.
+- [Security policy](SECURITY.md): how to report a vulnerability in private.
 
 ## License
 

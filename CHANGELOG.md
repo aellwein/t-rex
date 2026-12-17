@@ -1,0 +1,98 @@
+# Changelog
+
+All notable changes to t-rex are listed here, newest first. Each release is also published on the [GitHub releases page](https://github.com/aellwein/t-rex/releases).
+
+## 1.0.9
+
+A maintenance release. The application behaves as in 1.0.8.
+
+- **Changed:** the sign-in library `axum-oidc-client` is built from its published 0.8.0 release instead of a fork.
+- **Changed:** dependencies are updated, including `tokio`, `rustls`, `serde` and `chrono`.
+- **Changed:** the CI and release pipelines use newer versions of their GitHub Actions.
+
+Upgrade from 1.0.8 with `helm upgrade`. No values change. Sessions are kept in memory, so users sign in again after the restart.
+
+## 1.0.8
+
+A security release for the browser sign-in.
+
+- **Security:** `axum-oidc-client` is updated to 0.8.0, which brings in `rsa` 0.10.0 and fixes RUSTSEC-2023-0071 (Marvin Attack). The same update hardens the sign-in: it protects the login against cross-site request forgery and checks the ID token returned by the provider.
+- **Changed:** dependencies are updated, including `serde_json` and the lock file.
+- **Changed:** the CI pipeline uses a newer `taiki-e/install-action`.
+
+Upgrade from 1.0.7 with `helm upgrade`. Check these first:
+
+- `COOKIE_SECRET` (`oidc.cookieSecret`) must have at least 32 bytes. The server does not start with a shorter value.
+- `ISSUER` must match the issuer in the provider's discovery document. A trailing `/` is tolerated.
+- Users have to sign in again once.
+- `/auth/logout` accepts `POST` only.
+
+The session still lasts 12 hours without activity.
+
+## 1.0.7
+
+A maintenance release.
+
+- **Changed:** dependencies are updated.
+
+## 1.0.6
+
+A maintenance release. The application behaves as in 1.0.5.
+
+- **Changed:** dependencies are updated: `url` and `pretty_env_logger` in the server, `vergen-gitcl` in the server build, and `toml` in the command line client.
+- **Changed:** the container runtime image is the current distroless static image (Debian 13).
+- **Changed:** the CI pipeline uses a newer `taiki-e/install-action`.
+
+Upgrade from 1.0.5 with `helm upgrade`. No values change.
+
+## 1.0.5
+
+A maintenance release. The application behaves as in 1.0.4 apart from the fix below.
+
+- **Fixed:** the colour themes no longer list Nord twice. Nord is offered as Nord Light and Nord Dark, as before.
+- **Changed:** dependencies are updated: `rand` in the server, `gloo-net` in the web app, and `clap` and `clap_complete` in the command line client.
+
+Upgrade from 1.0.4 with `helm upgrade`. No values change.
+
+## 1.0.4
+
+A documentation release. The server behaves as in 1.0.3.
+
+- **Changed:** the code is documented: module and item docs in all crates, and examples in the API, configuration and development guides. The examples of the shared `dto` crate run as tests.
+- **Changed:** the command line client shows times as `hh:mm`. Its `entry list` is paged (`--limit`, `--offset`, `--all`) and takes `--format` for a table, JSON or a template.
+- **Fixed:** the README links the Artifact Hub badge to the repository's package page.
+
+Upgrade from 1.0.3 with `helm upgrade`. No values change.
+
+## 1.0.3
+
+- **Added:** monthly detail view in the reports of the web app.
+
+## 1.0.2
+
+A fix release. The application changes only in how long a browser sign-in lasts.
+
+- **Fixed:** a browser sign-in lasts 12 hours without activity. Before, the session cookie expired after 30 minutes while the server-side session lasted one hour, so open browser tabs were signed out early.
+
+Upgrade from 1.0.1 with `helm upgrade`. No values change. Users who are signed in keep their session until it expires under the new lifetime.
+
+## 1.0.1
+
+A fix release. The application is unchanged from 1.0.0.
+
+- **Fixed:** the Helm chart uses a PNG logo, so Artifact Hub shows the icon.
+- **Fixed:** the web app's favicon is the original icon file again.
+
+Upgrade from 1.0.0 with `helm upgrade`. No values change.
+
+## 1.0.0
+
+The first stable release of t-rex, a time recording app.
+
+- **Added:** responsive web app for recording working time per project, absences and daily hours.
+- **Added:** command line client `t-rex` with browser sign-in, personal tokens and shell completion.
+- **Added:** REST API under `/api/v1` with OpenID Connect sign-in.
+- **Added:** SQLite for a single server, or Postgres.
+- **Added:** Helm chart and multi-architecture container image (linux/amd64, linux/arm64).
+
+This is the first release, so there are no upgrade notes.
