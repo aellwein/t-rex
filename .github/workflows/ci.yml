@@ -161,8 +161,8 @@ jobs:
       - name: Generate coverage report
         env:
           T_REX_SKIP_WEBAPP: "1"
-        # The web app has no tests yet, so it is left out of the report until it does.
-        run: cargo llvm-cov --workspace --exclude webapp --lcov --output-path lcov.info
+        # The web app has no tests yet, and the test server is test code. Both are left out of the report.
+        run: cargo llvm-cov --workspace --exclude webapp --ignore-filename-regex test_server --lcov --output-path lcov.info
 
       - name: Upload coverage report
         uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7.0.0
