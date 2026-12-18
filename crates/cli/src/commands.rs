@@ -1165,3 +1165,6 @@ mod sort_tests {
         assert_eq!(ids(&rows), vec![4, 7]);
     }
 }
+
+#[cfg(test)]
+mod command_tests;
