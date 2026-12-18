@@ -16,6 +16,9 @@ mod login;
 mod output;
 /// Output templates for `entry list`: the table and the `--format` templates.
 mod template;
+/// A local HTTP server for the tests.
+#[cfg(test)]
+mod test_server;
 
 use std::process::ExitCode;
 
