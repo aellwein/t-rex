@@ -124,3 +124,43 @@ jobs:
           path: fuzz/artifacts/decode_dto
           if-no-files-found: ignore
           retention-days: 14
+
+  # Measures test coverage of the workspace and uploads it to Codecov. The Postgres tests are
+  # left out, so the report covers the default test run. The Codecov token is read from the
+  # repository secret CODECOV_TOKEN.
+  coverage:
+    name: coverage
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Pinned to master, as the action's README recommends for an explicit toolchain input.
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+          components: llvm-tools-preview
+
+      - name: Install cargo-llvm-cov
+        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: cargo-llvm-cov
+
+      - name: Generate coverage report
+        env:
+          T_REX_SKIP_WEBAPP: "1"
+        run: cargo llvm-cov --workspace --lcov --output-path lcov.info
+
+      - name: Upload coverage report
+        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7.0.0
+        env:
+          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+        with:
+          files: ./lcov.info
+          flags: unittests
+          name: codecov
