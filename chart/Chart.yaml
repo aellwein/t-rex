@@ -23,9 +23,11 @@ annotations:
   # kinds: added, changed, deprecated, removed, fixed, security.
   artifacthub.io/changes: |
     - kind: changed
-      description: "axum-oidc-client is built from the published 0.8.0 release"
+      description: "Dates and times use the time crate. On PostgreSQL the date columns become text when the server starts; this migration cannot be reverted."
     - kind: changed
-      description: "bump dependencies"
+      description: "Holiday imports use another iCalendar parser. Check the imported holidays after the upgrade."
+    - kind: changed
+      description: "Dependencies are updated, including tracing; the build image is updated."
   artifacthub.io/signKey: |
     fingerprint: "FA1F0CE58313D2638809BD05D51650A7D1BE5944"
     url: https://gist.githubusercontent.com/aellwein/112e7c157c4f60165b62602b2b62c2d7/raw/491cc2925f43ddb015d63c95f5ea2bca1f281c8c/pubkey.asc

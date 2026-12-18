@@ -2,6 +2,20 @@
 
 All notable changes to t-rex are listed here, newest first. Each release is also published on the [GitHub releases page](https://github.com/aellwein/t-rex/releases).
 
+## 1.0.10
+
+A maintenance release with two changes to check before you upgrade.
+
+- **Changed:** dates and times use the `time` crate instead of `chrono`. Calendar dates are stored as `YYYY-MM-DD` text on both databases.
+- **Changed:** holiday imports use another iCalendar parser. Imported holidays should be the same, but check them after the upgrade.
+- **Changed:** dependencies are updated, including `tracing`. The build image is updated.
+
+Upgrade from 1.0.9 with `helm upgrade`. No values change. Check these first:
+
+- **PostgreSQL:** the server converts the date columns to text when it starts. This migration cannot be reverted, so back up the database before the upgrade.
+- **SQLite:** nothing changes for the database.
+- **Holidays:** after an upgrade that imports holidays from a calendar, compare the imported dates with the calendar.
+
 ## 1.0.9
 
 A maintenance release. The application behaves as in 1.0.8.
