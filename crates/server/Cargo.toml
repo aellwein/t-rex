@@ -7,7 +7,7 @@ edition = "2024"
 dto = { path = "../dto" }
 rust-embed = "8.14.0"
 mime_guess = { version = "2.0.5" }
-tokio = { version = "1.54.1", features = ["full"] }
+tokio = { version = "1.54.2", features = ["full"] }
 anyhow = "1.0.105"
 pretty_env_logger = "0.6.0"
 log = "0.4.35"
@@ -28,8 +28,8 @@ sea-orm = { version = "2.0.4", default-features = false, features = ["sqlx-sqlit
 url = "2"
 sha2 = "0.11"
 base64 = "0.23"
-serde = { version = "1.0.229", features = ["derive"] }
-rand = "0.10.4"
+serde = { version = "1.0.230", features = ["derive"] }
+rand = "0.10.5"
 
 
 [dev-dependencies]
