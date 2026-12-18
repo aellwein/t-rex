@@ -41,7 +41,7 @@ The decoders of the shared types are fuzzed with [cargo-fuzz](https://rust-fuzz.
 
 ```sh
 cargo +nightly fuzz run decode_dto                          # runs until stopped
-cargo +nightly fuzz run decode_dto -- -max_total_time=600   # ten minutes
+cargo +nightly fuzz run decode_dto -- -max_total_time=300   # five minutes
 ```
 
 The seed inputs in `crates/dto/tests/decode_seeds.rs` run on every `cargo test`, so a decoder that panics on a seed fails CI. A crash found by the fuzzer is saved in `fuzz/artifacts/decode_dto`. Reproduce it with `cargo +nightly fuzz run decode_dto fuzz/artifacts/decode_dto/<file>`, fix the decoder, and add the input to the seeds in `decode_seeds.rs`.
