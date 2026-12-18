@@ -127,7 +127,8 @@ jobs:
 
   # Measures test coverage of the workspace and uploads it to Codecov. The Postgres tests are
   # left out, so the report covers the default test run. The Codecov token is read from the
-  # repository secret CODECOV_TOKEN.
+  # repository secret CODECOV_TOKEN. The server build embeds the web app, so this job sets up
+  # the WASM target and the Dioxus CLI as the check job does.
   coverage:
     name: coverage
     runs-on: ubuntu-latest
@@ -145,11 +146,17 @@ jobs:
         with:
           toolchain: stable
           components: llvm-tools-preview
+          targets: wasm32-unknown-unknown
 
-      - name: Install cargo-llvm-cov
+      - name: Install cargo-llvm-cov and the Dioxus CLI
         uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
         with:
-          tool: cargo-llvm-cov
+          tool: cargo-llvm-cov,dioxus-cli@0.7.10
+
+      # Builds the web app without coverage instrumentation. Instrumented builds cannot compile the
+      # WASM web app, so the build runs first and the coverage step reuses its output.
+      - name: Build the web app
+        run: cargo build --workspace
 
       - name: Generate coverage report
         env:
