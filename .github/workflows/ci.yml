@@ -85,10 +85,12 @@ jobs:
           T_REX_SKIP_WEBAPP: "1"
         run: cargo test -p server -- --ignored --test-threads=1
 
-  # Runs the cargo-fuzz target for a short time, so a decoder crash fails the pull request.
-  # The fuzzer needs the nightly toolchain. The seed inputs run in the check job's tests as well.
+  # Runs the cargo-fuzz target for ten minutes after each push to main. It does not run on pull
+  # requests, including Dependabot pull requests. The seed inputs run in the check job's tests on every change.
+  # The fuzzer needs the nightly toolchain.
   fuzz:
     name: fuzz decode_dto
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
