@@ -50,7 +50,7 @@ jobs:
 
       # The server build runs `dx bundle` to embed the web app, so the Dioxus CLI must be on the PATH.
       - name: Install Dioxus CLI
-        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           tool: dioxus-cli@0.7.10
 
@@ -105,7 +105,7 @@ jobs:
           toolchain: nightly-2026-11-13
 
       - name: Install cargo-fuzz
-        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           tool: cargo-fuzz
 
@@ -149,7 +149,7 @@ jobs:
           targets: wasm32-unknown-unknown
 
       - name: Install cargo-llvm-cov and the Dioxus CLI
-        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           tool: cargo-llvm-cov,dioxus-cli@0.7.10
 
@@ -165,7 +165,7 @@ jobs:
         run: cargo llvm-cov --workspace --exclude webapp --ignore-filename-regex test_server --lcov --output-path lcov.info
 
       - name: Upload coverage report
-        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7.0.0
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
         with:
