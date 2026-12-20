@@ -94,19 +94,22 @@ When you add a list endpoint, page it with `PageQuery` and return `Page<T>`, lik
 
 ## Releasing
 
-A release is a tag. Use a SemVer version without a `v` prefix, because Helm chart versions must be SemVer:
+A release is an annotated tag. Use a SemVer version without a `v` prefix, because Helm chart versions must be SemVer. Name the changelog section for the version first (`## 1.2.3`), and merge it, so the tag contains it. The message of the tag is the text of the GitHub release, so put the notes of the release into it, for example the text of that changelog section:
 
 ```sh
-git tag 1.2.3
+git tag -s 1.2.3 -F notes.md
 git push origin 1.2.3
 ```
+
+The job that creates the release fails if the tag is not annotated, because then there are no notes.
 
 The `Release` workflow (`.github/workflows/release.yml`) then:
 
 1. builds the image for `linux/amd64` and `linux/arm64`, each on a runner of its own architecture;
 2. publishes one multi-arch image as `ghcr.io/aellwein/t-rex:1.2.3`;
 3. sets the chart version and app version to the tag, and the image to the image digest;
-4. pushes the chart to `oci://ghcr.io/aellwein/t-rex/t-rex:1.2.3`, signed with GPG.
+4. pushes the chart to `oci://ghcr.io/aellwein/t-rex/t-rex:1.2.3`, signed with GPG;
+5. creates a draft GitHub release for the tag, with the message of the tag as the notes, and attaches the signed chart and its provenance. You publish the draft by hand.
 
 The workflow needs these repository secrets: `GPG_PRIVATE_KEY` and `GPG_PASSPHRASE`. The registry is written with the built-in `GITHUB_TOKEN`. The first release creates the packages; set them to public in the package settings if others should pull them without signing in.
 

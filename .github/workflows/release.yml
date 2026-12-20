@@ -171,7 +171,8 @@ jobs:
   # Attaches the signed chart to a GitHub release. The OCI registry keeps the
   # same chart signed as well; this copy lets the release assets carry a
   # detached signature. The release is created as a draft, so it is published
-  # by hand, and an existing draft or release for the tag is reused.
+  # by hand, and an existing draft or release for the tag is reused. The notes of a new draft are
+  # the message of the annotated tag, so write the release notes into the tag.
   attach_signed_chart:
     needs: [check_tag, image_manifest]
     runs-on: ubuntu-latest
@@ -238,7 +239,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.check_tag.outputs.version }}
         run: |
-          gh release view "${VERSION}" > /dev/null 2>&1 || gh release create "${VERSION}" --verify-tag --draft
+          if ! gh release view "${VERSION}" > /dev/null 2>&1; then
+            # The notes of a new draft are the message of the annotated tag. The checkout of a tag
+            # push has the tag as a plain reference to the commit, so the tag object is fetched
+            # again. The message without its signature block goes into the notes.
+            git fetch --force --no-tags origin "refs/tags/${VERSION}:refs/tags/${VERSION}"
+            if [ "$(git cat-file -t "refs/tags/${VERSION}")" != "tag" ]; then
+              echo "::error::The tag ${VERSION} is not annotated, so there are no release notes"
+              exit 1
+            fi
+            git tag -l --format='%(contents)' "${VERSION}" \
+              | sed '/^-----BEGIN \(PGP\|SSH\) SIGNATURE-----$/,$d' > notes.md
+            gh release create "${VERSION}" --verify-tag --draft --notes-file notes.md
+          fi
           gh release upload "${VERSION}" "dist/${CHART_NAME}-${VERSION}.tgz" "dist/${CHART_NAME}-${VERSION}.tgz.asc" "dist/${CHART_NAME}-${VERSION}.tgz.sigstore.json" --clobber
 
   # SLSA provenance for the chart, as a workflow artifact (an *.intoto.jsonl file).
