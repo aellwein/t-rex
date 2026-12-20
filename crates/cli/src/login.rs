@@ -24,12 +24,7 @@ pub fn sign_in(server: &str, device: &str) -> Result<CreatedToken> {
     let port = listener.local_addr()?.port();
     let state = random_state();
 
-    let mut login_url = reqwest::Url::parse(&format!("{base}/auth"))
-        .context("the server address is not a valid URL")?;
-    login_url.query_pairs_mut().append_pair(
-        "redirect",
-        &format!("/api/v1/cli/login?port={port}&state={state}"),
-    );
+    let login_url = login_url(base, port, &state)?;
 
     println!("Opening the browser to sign in...");
     println!("If it does not open, visit:\n  {login_url}");
@@ -46,6 +41,18 @@ pub fn sign_in(server: &str, device: &str) -> Result<CreatedToken> {
             device: device.to_string(),
         },
     )
+}
+
+/// The address that opens the sign-in in the browser. After the sign-in, the server sends the browser
+/// to `/api/v1/cli/login`, which hands the code to the local port.
+fn login_url(base: &str, port: u16, state: &str) -> Result<reqwest::Url> {
+    let mut url = reqwest::Url::parse(&format!("{base}/auth"))
+        .context("the server address is not a valid URL")?;
+    url.query_pairs_mut().append_pair(
+        "return_to",
+        &format!("/api/v1/cli/login?port={port}&state={state}"),
+    );
+    Ok(url)
 }
 
 /// A random value for the login. The browser must send it back unchanged, which protects the login from forged callbacks.
@@ -133,4 +140,24 @@ fn respond(stream: &mut TcpStream, message: &str) {
         body.len()
     );
     let _ = stream.write_all(response.as_bytes());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_login_url_asks_the_server_to_return_to_the_cli_endpoint() {
+        let url = login_url("https://t-rex.example.com", 5123, "abc").unwrap();
+        assert_eq!(url.path(), "/auth");
+        let pairs: Vec<_> = url.query_pairs().collect();
+        assert_eq!(pairs.len(), 1);
+        assert_eq!(pairs[0].0, "return_to");
+        assert_eq!(pairs[0].1, "/api/v1/cli/login?port=5123&state=abc");
+    }
+
+    #[test]
+    fn a_server_address_that_is_not_a_url_is_an_error() {
+        assert!(login_url("not a url", 1, "x").is_err());
+    }
 }

@@ -5,39 +5,39 @@ edition = "2024"
 
 [dependencies]
 dto = { path = "../dto" }
-rust-embed = "8.14.0"
-mime_guess = { version = "2.0.5" }
-tokio = { version = "1.54.2", features = ["full"] }
-anyhow = "1.0.105"
-pretty_env_logger = "0.6.0"
-log = "0.4.35"
-dotenvy = "0.15.7"
-axum-oidc-client = "0.8.0"
-axum = { version = "0.8.9", default-features = false, features = [
+rust-embed = "=8.14.0"
+mime_guess = { version = "=2.0.5" }
+tokio = { version = "=1.54.2", features = ["full"] }
+anyhow = "=1.0.105"
+pretty_env_logger = "=0.6.0"
+log = "=0.4.35"
+dotenvy = "=0.15.7"
+axum-oidc-auth = { version = "=0.1.0", features = ["login"] }
+axum = { version = "=0.8.9", default-features = false, features = [
     "query",
     "json",
     "tokio",
     "http2",
     "original-uri",
 ] }
-async-trait = "0.1"
-time = { version = "0.3", features = ["local-offset", "serde", "macros", "formatting", "parsing"] }
-reqwest = "0.13.5"
-ical = "0.11"
-sea-orm = { version = "2.0.4", default-features = false, features = ["sqlx-sqlite", "sqlx-postgres", "runtime-tokio-rustls", "macros"] }
-url = "2"
-sha2 = "0.11"
-base64 = "0.23"
-serde = { version = "1.0.230", features = ["derive"] }
-rand = "0.10.5"
+async-trait = "=0.1.92"
+time = { version = "=0.3.55", features = ["local-offset", "serde", "macros", "formatting", "parsing"] }
+reqwest = "=0.13.5"
+ical = "=0.11.0"
+sea-orm = { version = "=2.0.4", default-features = false, features = ["sqlx-sqlite", "sqlx-postgres", "runtime-tokio-rustls", "macros"] }
+url = "=2.5.9"
+sha2 = "=0.11.3"
+base64 = "=0.23.1"
+serde = { version = "=1.0.230", features = ["derive"] }
+rand = "=0.10.5"
 
 
 [dev-dependencies]
-tower = { version = "0.5", features = ["util"] }
-serde_json = "1.0.157"
+tower = { version = "=0.5.3", features = ["util"] }
+serde_json = "=1.0.157"
 
 [build-dependencies]
-vergen-gitcl = { version = "10.1.0" }
+vergen-gitcl = { version = "=10.1.0" }
 
 [features]
 default = ["embed"]

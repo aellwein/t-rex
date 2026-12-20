@@ -35,7 +35,7 @@ use axum::{
 };
 use dto::PageQuery;
 pub use error::{ApiError, ApiResult};
-pub use identity::{CurrentAccount, CurrentUser, SessionAccount};
+pub use identity::{CurrentAccount, CurrentUser, IdClaims, SessionAccount};
 use sea_orm::DatabaseConnection;
 
 use crate::store::Window;

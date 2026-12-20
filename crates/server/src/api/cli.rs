@@ -1,6 +1,6 @@
 //! Browser login for the command line client.
 //!
-//! The client opens `/auth?redirect=/api/v1/cli/login?port=P&state=S` in the browser. After the normal
+//! The client opens `/auth?return_to=/api/v1/cli/login?port=P&state=S` in the browser. After the normal
 //! sign-in, this endpoint sends the browser to `http://127.0.0.1:P/callback?code=C&state=S`, where the
 //! client listens. The client then trades the one-time code for a token at `POST /api/v1/cli/token`.
 //! Codes are stored in the database, as hashes, for a few minutes and can be used once.

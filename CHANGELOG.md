@@ -2,6 +2,21 @@
 
 All notable changes to t-rex are listed here, newest first. Each release is also published on the [GitHub releases page](https://github.com/aellwein/t-rex/releases).
 
+## Unreleased
+
+The sign-in library is now `axum-oidc-auth`, which replaces `axum-oidc-client`. Check these before you upgrade:
+
+- **Changed:** the browser session is an encrypted cookie that holds the claims of the ID token, and the server stores nothing per session. Everybody signs in again after the upgrade. Sessions now survive a restart.
+- **Changed:** a session ends 12 hours after the sign-in. Before, it ended after 12 hours without activity. After the end the user signs in again, which is silent while the provider session lasts. A session cannot be revoked earlier.
+- **Changed:** the sign-in takes the path to return to in the query parameter `return_to`, and no longer in `redirect`. Update the command line client together with the server: an older `t-rex login` waits for a code that never comes.
+- **Changed:** the redirect URI (`APP_URL`) must use HTTPS, except for `localhost` and other loopback hosts. The session cookie is `Secure` with the `__Host-` prefix when it does.
+- **Changed:** the server no longer contacts the provider at startup. It does so at the first sign-in, so the server starts while the provider is down, and a sign-in then fails with `502` until the provider is back.
+- **Changed:** a page request without a session is redirected to the sign-in and comes back to the same page afterwards.
+
+No values change. `COOKIE_SECRET` still needs at least 32 bytes.
+
+The build is stricter than before: every dependency is pinned to an exact version, and Dependabot raises the pins. The command line client no longer depends on `base64`.
+
 ## 1.0.10
 
 A maintenance release with two changes to check before you upgrade.

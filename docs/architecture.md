@@ -31,18 +31,18 @@ Inside `crates/server/src`:
 ## Request flow
 
 ```
-browser ──► server ──► OIDC auth layer (session cookie, ID token)
+browser ──► server ──► OIDC auth layer (session cookie)
                 ├── /api/v1/...     REST handlers ──► store ──► database
                 └── everything else  embedded web app (index.html, WASM, assets)
 
 t-rex CLI ──► server ──► /api/v1/... with "Authorization: Bearer trx_..."
 ```
 
-Every route runs behind the OIDC authentication layer. The layer keeps the ID token per browser session on the server. Handlers ask for the current account through an extractor, so they never see a request without one.
+Every route runs behind the OIDC authentication layer. The layer keeps the claims of the ID token in an encrypted session cookie, so the server stores nothing per session. Handlers ask for the current account through an extractor, so they never see a request without one.
 
 ## Authentication
 
-- **Browser:** OpenID Connect through `axum-oidc-client`. `/auth` starts the sign-in, `/auth/callback` completes it. The session lifetime is set in `crates/server/src/main.rs` (`with_session_max_age`).
+- **Browser:** OpenID Connect through [`axum-oidc-auth`](https://crates.io/crates/axum-oidc-auth): authorization code flow with PKCE, ID token validation and an encrypted cookie (AES-256-GCM, key derived from `COOKIE_SECRET`). `/auth` starts the sign-in and takes a `return_to` path, `/auth/callback` completes it. A session ends 12 hours after the sign-in (`SESSION_MAX_AGE` in `crates/server/src/main.rs`). It cannot be revoked earlier, and it is not refreshed: the user signs in again, which is silent while the provider session lasts.
 - **Command line:** a token. The CLI opens the browser sign-in, receives a one-time code on a local port, and exchanges it for a token. See [cli.md](cli.md#sign-in).
 - **Tokens:** the server generates `trx_` followed by 32 random bytes encoded as base64url. It stores only the SHA-256 hash, so a database leak does not reveal usable tokens. A token is refused after its expiry (10 days).
 - **Which extractor to use:** `CurrentAccount` accepts a browser session or a token. `SessionAccount` accepts only a browser session. Creating tokens and starting the CLI sign-in use `SessionAccount`, so a leaked token cannot mint new ones.

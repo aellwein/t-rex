@@ -5,18 +5,12 @@
 //! `docs/configuration.md` for all environment variables.
 
 #![forbid(unsafe_code)]
-use std::{env, sync::Arc};
+use std::{env, time::Duration};
 
 use anyhow::Result;
 #[cfg(feature = "embed")]
 use axum::routing::get;
-use axum_oidc_client::{
-    auth::AuthenticationLayer,
-    auth_builder::OAuthConfigurationBuilder,
-    auth_cache::AuthCache,
-    cache::{TwoTierAuthCache, config::TwoTierCacheConfig},
-    logout::handle_default_logout::DefaultLogoutHandler,
-};
+use axum_oidc_auth::login::{LoginConfig, OidcLoginLayer};
 use log::info;
 use tokio::net::TcpListener;
 
@@ -39,9 +33,10 @@ mod migration;
 /// The queries against the database, one module per table.
 mod store;
 
-/// How long a browser sign-in lasts without activity, in seconds. The session cookie and the
-/// server-side session both use this, so they expire together.
-const SESSION_SECONDS: i64 = 12 * 60 * 60;
+/// How long a browser sign-in lasts, counted from the sign-in. After that the user signs in again,
+/// which is silent as long as the provider session lasts. The session is a cookie that the server
+/// cannot revoke, so keep this short.
+const SESSION_MAX_AGE: Duration = Duration::from_secs(12 * 60 * 60);
 
 /// Main entry point. Reads the local time zone, then starts the async runtime and runs the server.
 ///
@@ -57,6 +52,26 @@ fn main() -> Result<()> {
         .block_on(run())
 }
 
+/// The settings of the browser sign-in. It fails, and so does the start of the server, if the cookie
+/// secret has fewer than 32 bytes or if `app_url` is not an HTTPS URL or a loopback URL.
+fn login_config(
+    issuer: &str,
+    client_id: &str,
+    client_secret: &str,
+    app_url: &str,
+    cookie_secret: &str,
+) -> Result<LoginConfig> {
+    Ok(LoginConfig::new(
+        issuer,
+        client_id,
+        format!("{}/auth/callback", app_url.trim_end_matches('/')),
+        cookie_secret,
+    )?
+    .with_client_secret(client_secret)
+    .with_session_max_age(SESSION_MAX_AGE)
+    .with_post_logout_redirect("/"))
+}
+
 /// Sets up and runs the server.
 async fn run() -> Result<()> {
     dotenvy::dotenv().ok();
@@ -70,29 +85,13 @@ async fn run() -> Result<()> {
     let app_url = env::var("APP_URL").unwrap_or_else(|_| "http://localhost:8080".to_string());
     let cookie_secret = env::var("COOKIE_SECRET").expect("COOKIE_SECRET env variable");
 
-    let config = OAuthConfigurationBuilder::default()
-        .with_issuer(issuer.as_str())
-        .await?
-        .with_client_id(client_id.as_str())
-        .with_client_secret(client_secret.as_str())
-        .with_redirect_uri(format!("{app_url}/auth/callback").as_str())
-        .with_private_cookie_key(cookie_secret.as_str())
-        .with_session_max_age(SESSION_SECONDS)
-        .with_scopes(vec!["openid", "profile", "email"])
-        .with_post_logout_redirect_uri("/")
-        .build()?;
-
-    let cache: Arc<dyn AuthCache + Send + Sync> = Arc::new(TwoTierAuthCache::new(
-        None,
-        TwoTierCacheConfig {
-            // The in-memory session lives as long as the cookie. The library resets this value
-            // on every request, so the session is idle-based like the cookie.
-            l1_ttl_sec: SESSION_SECONDS as u64,
-            ..TwoTierCacheConfig::default()
-        },
-    )?);
-
-    let logout_handler = Arc::new(DefaultLogoutHandler);
+    let config = login_config(
+        &issuer,
+        &client_id,
+        &client_secret,
+        &app_url,
+        &cookie_secret,
+    )?;
 
     // database: created on first start, migrated on every start
     let database = config::database_config().map_err(anyhow::Error::msg)?;
@@ -104,11 +103,7 @@ async fn run() -> Result<()> {
     let api = api::router(state);
     #[cfg(feature = "embed")]
     let api = api.fallback(get(static_handler));
-    let app = api.layer(AuthenticationLayer::new(
-        Arc::new(config),
-        cache,
-        logout_handler,
-    )?);
+    let app = api.layer(OidcLoginLayer::<api::IdClaims>::new(config));
 
     let addr = "0.0.0.0:8080";
     let listener = TcpListener::bind(addr).await?;
@@ -122,4 +117,65 @@ async fn run() -> Result<()> {
     axum::serve(listener, app.into_make_service()).await?;
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const SECRET: &str = "0123456789abcdef0123456789abcdef";
+
+    #[test]
+    fn a_secret_of_32_bytes_and_a_loopback_address_are_accepted() {
+        assert!(
+            login_config(
+                "https://idp.example",
+                "id",
+                "s",
+                "http://localhost:8080",
+                SECRET
+            )
+            .is_ok()
+        );
+        assert!(
+            login_config(
+                "https://idp.example",
+                "id",
+                "s",
+                "https://t-rex.example.com/",
+                SECRET
+            )
+            .is_ok()
+        );
+    }
+
+    #[test]
+    fn a_short_secret_is_refused() {
+        let error = login_config(
+            "https://idp.example",
+            "id",
+            "s",
+            "http://localhost:8080",
+            "short",
+        )
+        .unwrap_err();
+        assert!(
+            error.to_string().to_lowercase().contains("secret"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn a_public_address_without_https_is_refused() {
+        assert!(
+            login_config(
+                "https://idp.example",
+                "id",
+                "s",
+                "http://t-rex.example.com",
+                SECRET
+            )
+            .is_err()
+        );
+    }
 }

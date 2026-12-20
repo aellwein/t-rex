@@ -7,17 +7,17 @@ edition = "2021"
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [dependencies]
-js-sys = "0.3"
-time = { version = "0.3", features = ["serde", "macros", "formatting", "parsing", "wasm-bindgen"] }
-dioxus = { version = "0.7.10", features = ["web", "router"] }
-dioxus-i18n = "0.6.0"
-dioxus-sdk-storage = "0.7.0"
+js-sys = "=0.3.107"
+time = { version = "=0.3.55", features = ["serde", "macros", "formatting", "parsing", "wasm-bindgen"] }
+dioxus = { version = "=0.7.10", features = ["web", "router"] }
+dioxus-i18n = "=0.6.0"
+dioxus-sdk-storage = "=0.7.0"
 dto = { path = "../dto" }
-gloo-net = { version = "0.8.0", features = ["http", "json"] }
-serde = "1.0.230"
-tracing = "0.1.45"
-unic-langid = { version = "0.9.6", features = ["macros"] }
-web-sys = { version = "0.3.107", features = [
+gloo-net = { version = "=0.8.0", features = ["http", "json"] }
+serde = "=1.0.230"
+tracing = "=0.1.45"
+unic-langid = { version = "=0.9.6", features = ["macros"] }
+web-sys = { version = "=0.3.107", features = [
     "Window",
     "MediaQueryList",
     "Document",

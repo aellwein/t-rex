@@ -46,6 +46,10 @@ cargo +nightly fuzz run decode_dto -- -max_total_time=300   # five minutes
 
 The seed inputs in `crates/dto/tests/decode_seeds.rs` run on every `cargo test`, so a decoder that panics on a seed fails CI. A crash found by the fuzzer is saved in `fuzz/artifacts/decode_dto`. Reproduce it with `cargo +nightly fuzz run decode_dto fuzz/artifacts/decode_dto/<file>`, fix the decoder, and add the input to the seeds in `decode_seeds.rs`.
 
+## Dependencies
+
+Every dependency in a `Cargo.toml` is pinned to an exact version, for example `tokio = "=1.54.2"`, so a build does not change by itself. Dependabot opens a pull request for each new version every day, for the workspace, for the fuzz crate (`fuzz/`, a workspace of its own), the GitHub Actions and the Docker image. When you add a dependency, give its latest version with `=`, and commit the `Cargo.lock`. Check for crates that nothing uses with `cargo +nightly udeps --workspace --all-targets`.
+
 ## Formatting and lints
 
 The workspace has `rustfmt.toml` (import and module ordering). Before committing:
@@ -59,7 +63,7 @@ Keep clippy at zero warnings.
 
 ## Running locally
 
-The server needs an OpenID Connect provider, because it reads the provider's configuration at startup and signs users in through it. Set `ISSUER`, `CLIENT_ID`, `CLIENT_SECRET`, `COOKIE_SECRET` and `APP_URL` (see [configuration.md](configuration.md)). Register `http://localhost:8080/auth/callback` as the redirect URI at the provider.
+The server needs an OpenID Connect provider, because it signs users in through it and reads the provider's configuration at the first sign-in. Set `ISSUER`, `CLIENT_ID`, `CLIENT_SECRET`, `COOKIE_SECRET` and `APP_URL` (see [configuration.md](configuration.md)). Register `http://localhost:8080/auth/callback` as the redirect URI at the provider.
 
 Without `DATABASE_URL` the database is a SQLite file at `~/.t-rex/t-rex.db`, created on the first start. Set `T_REX_DB_PATH` to use another file.
 

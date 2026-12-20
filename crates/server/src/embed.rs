@@ -3,10 +3,12 @@
 
 use axum::{
     http::{StatusCode, Uri, header},
-    response::{Html, IntoResponse, Redirect, Response},
+    response::{Html, IntoResponse, Response},
 };
-use axum_oidc_client::extractors::OptionalIdToken;
+use axum_oidc_auth::login::Session;
 use rust_embed::RustEmbed;
+
+use crate::api::IdClaims;
 
 /// Filename of the index page
 static INDEX_HTML: &str = "index.html";
@@ -16,11 +18,8 @@ static INDEX_HTML: &str = "index.html";
 #[folder = "../../target/webapp-build/dx/webapp/release/web/public/"]
 struct Asset;
 
-/// Serves the web app. A request without a sign-in is redirected to `/auth`. Existing files are served with their MIME type. Other paths without a dot return the index page, so the app's own routes work after a reload. A missing file with an extension answers `404`.
-pub async fn static_handler(uri: Uri, id_token: OptionalIdToken) -> impl IntoResponse {
-    if id_token.is_none() {
-        return Redirect::temporary("/auth").into_response();
-    }
+/// Serves the web app. A request without a sign-in is redirected to `/auth`, and comes back to the page afterwards. Existing files are served with their MIME type. Other paths without a dot return the index page, so the app's own routes work after a reload. A missing file with an extension answers `404`.
+pub async fn static_handler(_session: Session<IdClaims>, uri: Uri) -> impl IntoResponse {
     let path = uri.path().trim_start_matches('/');
     if path.is_empty() {
         return index_html().await;
@@ -53,4 +52,47 @@ async fn index_html() -> Response {
 /// A plain `404 Not Found` for files that do not exist.
 async fn not_found() -> Response {
     (StatusCode::NOT_FOUND, "404").into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::{
+        Router,
+        body::Body,
+        http::{Request, StatusCode, header},
+        routing::get,
+    };
+    use axum_oidc_auth::login::{LoginConfig, OidcLoginLayer};
+    use tower::ServiceExt;
+
+    #[tokio::test]
+    async fn a_page_without_a_session_goes_to_the_sign_in_and_comes_back() {
+        let config = LoginConfig::new(
+            "https://idp.example",
+            "t-rex",
+            "http://localhost:8080/auth/callback",
+            "0123456789abcdef0123456789abcdef",
+        )
+        .unwrap();
+        let app = Router::new()
+            .fallback(get(static_handler))
+            .layer(OidcLoginLayer::<IdClaims>::new(config));
+
+        let response = app
+            .oneshot(
+                Request::builder()
+                    .uri("/entries")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(response.status(), StatusCode::SEE_OTHER);
+        assert_eq!(
+            response.headers()[header::LOCATION],
+            "/auth?return_to=%2Fentries"
+        );
+    }
 }

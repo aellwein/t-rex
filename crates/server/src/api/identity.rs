@@ -1,10 +1,28 @@
-//! Who a request acts for, taken from the OIDC ID token that the auth layer keeps per session.
+//! Who a request acts for, taken from the OIDC session that the auth layer keeps in a cookie.
 
 use axum::{extract::FromRequestParts, http::request::Parts};
-use axum_oidc_client::{extractors::OptionalIdToken, jwt::jwt_decoder::decode_jwt_unverified};
+use axum_oidc_auth::login::OptionalSession;
+use serde::{Deserialize, Serialize};
 
 use super::{ApiError, AppState};
 use crate::store;
+
+/// The claims of the ID token that the server uses. The auth layer keeps them in the session
+/// cookie, so only what is needed is listed here.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct IdClaims {
+    /// The subject: the stable id of the user at the provider.
+    pub sub: String,
+    /// The email address, if the provider sent one.
+    #[serde(default)]
+    pub email: Option<String>,
+    /// Whether the provider has verified the email address.
+    #[serde(default)]
+    pub email_verified: Option<bool>,
+    /// The display name, if the provider sent one.
+    #[serde(default)]
+    pub name: Option<String>,
+}
 
 /// The signed-in account of a request.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -83,20 +101,19 @@ impl FromRequestParts<AppState> for SessionAccount {
     }
 }
 
-/// The account of the OIDC session the auth layer keeps for this request.
+/// The account of the OIDC session that the auth layer found for this request.
 async fn session_account(parts: &mut Parts, state: &AppState) -> Result<Account, ApiError> {
-    let token = OptionalIdToken::from_request_parts(parts, state)
+    // The layer checked the ID token when the user signed in, and the cookie that holds the
+    // claims is encrypted and authenticated, so nothing is checked again here.
+    let session = OptionalSession::<IdClaims>::from_request_parts(parts, state)
         .await
-        .ok()
-        .and_then(|OptionalIdToken(token)| token)
+        .map_err(|_| {
+            log::error!("the auth layer is not installed for this route");
+            ApiError::Unauthorized
+        })?
+        .0
         .ok_or(ApiError::Unauthorized)?;
-
-    // The token was issued by the provider and kept server-side by the auth layer,
-    // so its signature was checked at login and is not checked again here.
-    let (_, claims) = decode_jwt_unverified(&token).map_err(|err| {
-        log::warn!("ID token could not be read: {err:?}");
-        ApiError::Unauthorized
-    })?;
+    let claims = session.claims;
 
     Ok(Account {
         handle: user_handle(&claims.sub, claims.email.as_deref(), claims.email_verified),
@@ -259,5 +276,93 @@ mod token_tests {
         assert_eq!(hash, hash_token("trx_secret"));
         assert_eq!(hash.len(), 64);
         assert!(!hash.contains("secret"));
+    }
+}
+
+/// The server with the real auth layer in front of it, as `main` builds it. No request here
+/// carries a session, so the layer never needs to reach the provider.
+#[cfg(test)]
+mod layer_tests {
+    use super::*;
+    use crate::store::test_db;
+    use axum::{
+        Router,
+        body::Body,
+        http::{Method, Request, StatusCode, header},
+        routing::get,
+    };
+    use axum_oidc_auth::login::{LoginConfig, OidcLoginLayer, Session};
+    use tower::ServiceExt;
+
+    fn layer() -> OidcLoginLayer<IdClaims> {
+        let config = LoginConfig::new(
+            "https://idp.example",
+            "t-rex",
+            "http://localhost:8080/auth/callback",
+            "0123456789abcdef0123456789abcdef",
+        )
+        .unwrap();
+        OidcLoginLayer::new(config)
+    }
+
+    async fn send(app: &Router, method: Method, uri: &str) -> axum::response::Response {
+        app.clone()
+            .oneshot(
+                Request::builder()
+                    .method(method)
+                    .uri(uri)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn the_api_answers_401_without_a_session() {
+        let app = super::super::router(AppState::new(test_db().await)).layer(layer());
+        let response = send(&app, Method::GET, "/api/v1/projects").await;
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    }
+
+    #[tokio::test]
+    async fn a_page_without_a_session_goes_to_the_sign_in_and_comes_back() {
+        async fn page(_session: Session<IdClaims>) -> &'static str {
+            "page"
+        }
+        let app = Router::new()
+            .route("/app", get(page).post(page))
+            .layer(layer());
+
+        let response = send(&app, Method::GET, "/app").await;
+        assert_eq!(response.status(), StatusCode::SEE_OTHER);
+        assert_eq!(
+            response.headers()[header::LOCATION],
+            "/auth?return_to=%2Fapp"
+        );
+
+        // A browser cannot repeat a POST after the sign-in.
+        let response = send(&app, Method::POST, "/app").await;
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    }
+
+    #[tokio::test]
+    async fn a_route_without_the_auth_layer_gives_no_account() {
+        let state = AppState::new(test_db().await);
+        let mut parts = Request::builder()
+            .uri("/api/v1/projects")
+            .body(())
+            .unwrap()
+            .into_parts()
+            .0;
+        let result = SessionAccount::from_request_parts(&mut parts, &state).await;
+        assert!(matches!(result, Err(ApiError::Unauthorized)));
+    }
+
+    #[test]
+    fn claims_without_optional_fields_are_read() {
+        let claims: IdClaims = serde_json::from_str(r#"{"sub":"abc"}"#).unwrap();
+        assert_eq!(claims.sub, "abc");
+        assert!(claims.email.is_none() && claims.email_verified.is_none() && claims.name.is_none());
     }
 }
