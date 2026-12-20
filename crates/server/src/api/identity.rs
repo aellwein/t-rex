@@ -346,6 +346,19 @@ mod layer_tests {
         assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
     }
 
+    #[tokio::test]
+    async fn a_route_without_the_auth_layer_gives_no_account() {
+        let state = AppState::new(test_db().await);
+        let mut parts = Request::builder()
+            .uri("/api/v1/projects")
+            .body(())
+            .unwrap()
+            .into_parts()
+            .0;
+        let result = SessionAccount::from_request_parts(&mut parts, &state).await;
+        assert!(matches!(result, Err(ApiError::Unauthorized)));
+    }
+
     #[test]
     fn claims_without_optional_fields_are_read() {
         let claims: IdClaims = serde_json::from_str(r#"{"sub":"abc"}"#).unwrap();

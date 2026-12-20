@@ -52,6 +52,26 @@ fn main() -> Result<()> {
         .block_on(run())
 }
 
+/// The settings of the browser sign-in. It fails, and so does the start of the server, if the cookie
+/// secret has fewer than 32 bytes or if `app_url` is not an HTTPS URL or a loopback URL.
+fn login_config(
+    issuer: &str,
+    client_id: &str,
+    client_secret: &str,
+    app_url: &str,
+    cookie_secret: &str,
+) -> Result<LoginConfig> {
+    Ok(LoginConfig::new(
+        issuer,
+        client_id,
+        format!("{}/auth/callback", app_url.trim_end_matches('/')),
+        cookie_secret,
+    )?
+    .with_client_secret(client_secret)
+    .with_session_max_age(SESSION_MAX_AGE)
+    .with_post_logout_redirect("/"))
+}
+
 /// Sets up and runs the server.
 async fn run() -> Result<()> {
     dotenvy::dotenv().ok();
@@ -65,16 +85,13 @@ async fn run() -> Result<()> {
     let app_url = env::var("APP_URL").unwrap_or_else(|_| "http://localhost:8080".to_string());
     let cookie_secret = env::var("COOKIE_SECRET").expect("COOKIE_SECRET env variable");
 
-    // The cookie secret must have at least 32 bytes, otherwise the server does not start.
-    let config = LoginConfig::new(
-        issuer,
-        client_id,
-        format!("{app_url}/auth/callback"),
-        cookie_secret,
-    )?
-    .with_client_secret(client_secret)
-    .with_session_max_age(SESSION_MAX_AGE)
-    .with_post_logout_redirect("/");
+    let config = login_config(
+        &issuer,
+        &client_id,
+        &client_secret,
+        &app_url,
+        &cookie_secret,
+    )?;
 
     // database: created on first start, migrated on every start
     let database = config::database_config().map_err(anyhow::Error::msg)?;
@@ -100,4 +117,65 @@ async fn run() -> Result<()> {
     axum::serve(listener, app.into_make_service()).await?;
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const SECRET: &str = "0123456789abcdef0123456789abcdef";
+
+    #[test]
+    fn a_secret_of_32_bytes_and_a_loopback_address_are_accepted() {
+        assert!(
+            login_config(
+                "https://idp.example",
+                "id",
+                "s",
+                "http://localhost:8080",
+                SECRET
+            )
+            .is_ok()
+        );
+        assert!(
+            login_config(
+                "https://idp.example",
+                "id",
+                "s",
+                "https://t-rex.example.com/",
+                SECRET
+            )
+            .is_ok()
+        );
+    }
+
+    #[test]
+    fn a_short_secret_is_refused() {
+        let error = login_config(
+            "https://idp.example",
+            "id",
+            "s",
+            "http://localhost:8080",
+            "short",
+        )
+        .unwrap_err();
+        assert!(
+            error.to_string().to_lowercase().contains("secret"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn a_public_address_without_https_is_refused() {
+        assert!(
+            login_config(
+                "https://idp.example",
+                "id",
+                "s",
+                "http://t-rex.example.com",
+                SECRET
+            )
+            .is_err()
+        );
+    }
 }
