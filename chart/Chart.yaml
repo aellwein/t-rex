@@ -23,11 +23,13 @@ annotations:
   # kinds: added, changed, deprecated, removed, fixed, security.
   artifacthub.io/changes: |
     - kind: changed
-      description: "Dates and times use the time crate. On PostgreSQL the date columns become text when the server starts; this migration cannot be reverted."
+      description: "Sign-in uses axum-oidc-auth. The session is an encrypted cookie, so everybody signs in again after the upgrade, and a session ends 12 hours after the sign-in. Update the command line client with the server."
     - kind: changed
-      description: "Holiday imports use another iCalendar parser. Check the imported holidays after the upgrade."
+      description: "APP_URL must use HTTPS, except for localhost. The server contacts the identity provider at the first sign-in, not at startup."
     - kind: changed
-      description: "Dependencies are updated, including tracing; the build image is updated."
+      description: "Dependencies are pinned to exact versions and updated, including tokio, serde, rand and tracing."
+    - kind: fixed
+      description: "The release pipeline no longer creates a second GitHub release with only the provenance."
   artifacthub.io/signKey: |
     fingerprint: "FA1F0CE58313D2638809BD05D51650A7D1BE5944"
     url: https://gist.githubusercontent.com/aellwein/112e7c157c4f60165b62602b2b62c2d7/raw/491cc2925f43ddb015d63c95f5ea2bca1f281c8c/pubkey.asc

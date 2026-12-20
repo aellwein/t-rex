@@ -2,9 +2,9 @@
 
 All notable changes to t-rex are listed here, newest first. Each release is also published on the [GitHub releases page](https://github.com/aellwein/t-rex/releases).
 
-## Unreleased
+## 1.0.11
 
-The sign-in library is now `axum-oidc-auth`, which replaces `axum-oidc-client`. Check these before you upgrade:
+The sign-in library is now our own `axum-oidc-auth`, which replaces `axum-oidc-client`. Users sign in again after the upgrade, and the command line client must be updated with the server.
 
 - **Changed:** the browser session is an encrypted cookie that holds the claims of the ID token, and the server stores nothing per session. Everybody signs in again after the upgrade. Sessions now survive a restart.
 - **Changed:** a session ends 12 hours after the sign-in. Before, it ended after 12 hours without activity. After the end the user signs in again, which is silent while the provider session lasts. A session cannot be revoked earlier.
@@ -12,10 +12,17 @@ The sign-in library is now `axum-oidc-auth`, which replaces `axum-oidc-client`. 
 - **Changed:** the redirect URI (`APP_URL`) must use HTTPS, except for `localhost` and other loopback hosts. The session cookie is `Secure` with the `__Host-` prefix when it does.
 - **Changed:** the server no longer contacts the provider at startup. It does so at the first sign-in, so the server starts while the provider is down, and a sign-in then fails with `502` until the provider is back.
 - **Changed:** a page request without a session is redirected to the sign-in and comes back to the same page afterwards.
+- **Fixed:** a trailing slash in `APP_URL` no longer gives the callback address `//auth/callback`.
+- **Changed:** dependencies are updated, including `tokio`, `serde`, `rand` and `tracing`. Removing the old sign-in library drops 56 crates from the build, and the command line client no longer depends on `base64`.
+- **Changed:** every dependency is pinned to an exact version, and Dependabot raises the pins for the workspace and for the fuzz crate.
+- **Fixed:** the release pipeline no longer creates a second, public GitHub release that has only the provenance, as it did for 1.0.10. The provenance is attached to the one release of the tag, with the signed chart and the notes.
+- **Changed:** the CI pipeline uses newer versions of the Codecov and install actions.
 
-No values change. `COOKIE_SECRET` still needs at least 32 bytes.
+Upgrade from 1.0.10 with `helm upgrade`. No values change. `COOKIE_SECRET` still needs at least 32 bytes. Check these first:
 
-The build is stricter than before: every dependency is pinned to an exact version, and Dependabot raises the pins. The command line client no longer depends on `base64`.
+- **Sign-in:** after the upgrade, sign in once and check that the page you asked for opens. The sessions of the old library are not valid.
+- **Command line client:** install the new `t-rex` before you run `t-rex login` against the new server.
+- **APP_URL:** the address must be HTTPS unless it is `localhost`.
 
 ## 1.0.10
 
