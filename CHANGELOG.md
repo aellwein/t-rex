@@ -15,6 +15,8 @@ The sign-in library is now `axum-oidc-auth`, which replaces `axum-oidc-client`. 
 
 No values change. `COOKIE_SECRET` still needs at least 32 bytes.
 
+The build is stricter than before: every dependency is pinned to an exact version, and Dependabot raises the pins. The command line client no longer depends on `base64`.
+
 ## 1.0.10
 
 A maintenance release with two changes to check before you upgrade.

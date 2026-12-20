@@ -7,9 +7,16 @@ updates:
     schedule:
       interval: daily
 
-  # Crates of the workspace (Cargo.toml and Cargo.lock at the root cover all members).
+  # Crates of the workspace (Cargo.toml and Cargo.lock at the root cover all members). Every
+  # dependency is pinned to an exact version (`=1.2.3`), and Dependabot raises the pin.
   - package-ecosystem: cargo
     directory: "/"
+    schedule:
+      interval: daily
+
+  # The fuzz crate is a workspace of its own, with its own Cargo.toml and Cargo.lock.
+  - package-ecosystem: cargo
+    directory: "/fuzz"
     schedule:
       interval: daily
 
