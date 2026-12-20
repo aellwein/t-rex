@@ -60,7 +60,7 @@ fn NotFound(route: Vec<String>) -> Element {
 /// `/auth` is served by the auth layer; it redirects straight to the provider, so the
 /// user does not see an intermediate page.
 fn sign_in() {
-    if let Err(err) = window().location().set_href("/auth?redirect=%2F") {
+    if let Err(err) = window().location().set_href("/auth") {
         tracing::error!("could not start sign-in: {err:?}");
     }
 }

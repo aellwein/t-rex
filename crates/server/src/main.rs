@@ -5,18 +5,12 @@
 //! `docs/configuration.md` for all environment variables.
 
 #![forbid(unsafe_code)]
-use std::{env, sync::Arc};
+use std::{env, time::Duration};
 
 use anyhow::Result;
 #[cfg(feature = "embed")]
 use axum::routing::get;
-use axum_oidc_client::{
-    auth::AuthenticationLayer,
-    auth_builder::OAuthConfigurationBuilder,
-    auth_cache::AuthCache,
-    cache::{TwoTierAuthCache, config::TwoTierCacheConfig},
-    logout::handle_default_logout::DefaultLogoutHandler,
-};
+use axum_oidc_auth::login::{LoginConfig, OidcLoginLayer};
 use log::info;
 use tokio::net::TcpListener;
 
@@ -39,9 +33,10 @@ mod migration;
 /// The queries against the database, one module per table.
 mod store;
 
-/// How long a browser sign-in lasts without activity, in seconds. The session cookie and the
-/// server-side session both use this, so they expire together.
-const SESSION_SECONDS: i64 = 12 * 60 * 60;
+/// How long a browser sign-in lasts, counted from the sign-in. After that the user signs in again,
+/// which is silent as long as the provider session lasts. The session is a cookie that the server
+/// cannot revoke, so keep this short.
+const SESSION_MAX_AGE: Duration = Duration::from_secs(12 * 60 * 60);
 
 /// Main entry point. Reads the local time zone, then starts the async runtime and runs the server.
 ///
@@ -70,29 +65,16 @@ async fn run() -> Result<()> {
     let app_url = env::var("APP_URL").unwrap_or_else(|_| "http://localhost:8080".to_string());
     let cookie_secret = env::var("COOKIE_SECRET").expect("COOKIE_SECRET env variable");
 
-    let config = OAuthConfigurationBuilder::default()
-        .with_issuer(issuer.as_str())
-        .await?
-        .with_client_id(client_id.as_str())
-        .with_client_secret(client_secret.as_str())
-        .with_redirect_uri(format!("{app_url}/auth/callback").as_str())
-        .with_private_cookie_key(cookie_secret.as_str())
-        .with_session_max_age(SESSION_SECONDS)
-        .with_scopes(vec!["openid", "profile", "email"])
-        .with_post_logout_redirect_uri("/")
-        .build()?;
-
-    let cache: Arc<dyn AuthCache + Send + Sync> = Arc::new(TwoTierAuthCache::new(
-        None,
-        TwoTierCacheConfig {
-            // The in-memory session lives as long as the cookie. The library resets this value
-            // on every request, so the session is idle-based like the cookie.
-            l1_ttl_sec: SESSION_SECONDS as u64,
-            ..TwoTierCacheConfig::default()
-        },
-    )?);
-
-    let logout_handler = Arc::new(DefaultLogoutHandler);
+    // The cookie secret must have at least 32 bytes, otherwise the server does not start.
+    let config = LoginConfig::new(
+        issuer,
+        client_id,
+        format!("{app_url}/auth/callback"),
+        cookie_secret,
+    )?
+    .with_client_secret(client_secret)
+    .with_session_max_age(SESSION_MAX_AGE)
+    .with_post_logout_redirect("/");
 
     // database: created on first start, migrated on every start
     let database = config::database_config().map_err(anyhow::Error::msg)?;
@@ -104,11 +86,7 @@ async fn run() -> Result<()> {
     let api = api::router(state);
     #[cfg(feature = "embed")]
     let api = api.fallback(get(static_handler));
-    let app = api.layer(AuthenticationLayer::new(
-        Arc::new(config),
-        cache,
-        logout_handler,
-    )?);
+    let app = api.layer(OidcLoginLayer::<api::IdClaims>::new(config));
 
     let addr = "0.0.0.0:8080";
     let listener = TcpListener::bind(addr).await?;

@@ -3,10 +3,12 @@
 
 use axum::{
     http::{StatusCode, Uri, header},
-    response::{Html, IntoResponse, Redirect, Response},
+    response::{Html, IntoResponse, Response},
 };
-use axum_oidc_client::extractors::OptionalIdToken;
+use axum_oidc_auth::login::Session;
 use rust_embed::RustEmbed;
+
+use crate::api::IdClaims;
 
 /// Filename of the index page
 static INDEX_HTML: &str = "index.html";
@@ -16,11 +18,8 @@ static INDEX_HTML: &str = "index.html";
 #[folder = "../../target/webapp-build/dx/webapp/release/web/public/"]
 struct Asset;
 
-/// Serves the web app. A request without a sign-in is redirected to `/auth`. Existing files are served with their MIME type. Other paths without a dot return the index page, so the app's own routes work after a reload. A missing file with an extension answers `404`.
-pub async fn static_handler(uri: Uri, id_token: OptionalIdToken) -> impl IntoResponse {
-    if id_token.is_none() {
-        return Redirect::temporary("/auth").into_response();
-    }
+/// Serves the web app. A request without a sign-in is redirected to `/auth`, and comes back to the page afterwards. Existing files are served with their MIME type. Other paths without a dot return the index page, so the app's own routes work after a reload. A missing file with an extension answers `404`.
+pub async fn static_handler(_session: Session<IdClaims>, uri: Uri) -> impl IntoResponse {
     let path = uri.path().trim_start_matches('/');
     if path.is_empty() {
         return index_html().await;

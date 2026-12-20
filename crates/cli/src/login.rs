@@ -27,7 +27,7 @@ pub fn sign_in(server: &str, device: &str) -> Result<CreatedToken> {
     let mut login_url = reqwest::Url::parse(&format!("{base}/auth"))
         .context("the server address is not a valid URL")?;
     login_url.query_pairs_mut().append_pair(
-        "redirect",
+        "return_to",
         &format!("/api/v1/cli/login?port={port}&state={state}"),
     );
 

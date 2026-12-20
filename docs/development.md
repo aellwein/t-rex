@@ -59,7 +59,7 @@ Keep clippy at zero warnings.
 
 ## Running locally
 
-The server needs an OpenID Connect provider, because it reads the provider's configuration at startup and signs users in through it. Set `ISSUER`, `CLIENT_ID`, `CLIENT_SECRET`, `COOKIE_SECRET` and `APP_URL` (see [configuration.md](configuration.md)). Register `http://localhost:8080/auth/callback` as the redirect URI at the provider.
+The server needs an OpenID Connect provider, because it signs users in through it and reads the provider's configuration at the first sign-in. Set `ISSUER`, `CLIENT_ID`, `CLIENT_SECRET`, `COOKIE_SECRET` and `APP_URL` (see [configuration.md](configuration.md)). Register `http://localhost:8080/auth/callback` as the redirect URI at the provider.
 
 Without `DATABASE_URL` the database is a SQLite file at `~/.t-rex/t-rex.db`, created on the first start. Set `T_REX_DB_PATH` to use another file.
 
