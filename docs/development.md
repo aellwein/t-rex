@@ -48,7 +48,7 @@ The seed inputs in `crates/dto/tests/decode_seeds.rs` run on every `cargo test`,
 
 ## Dependencies
 
-Every dependency in a `Cargo.toml` is pinned to an exact version, for example `tokio = "=1.54.2"`, so a build does not change by itself. Dependabot opens a pull request for each new version every day, for the workspace, for the fuzz crate (`fuzz/`, a workspace of its own), the GitHub Actions and the Docker image. When you add a dependency, give its latest version with `=`, and commit the `Cargo.lock`. Check for crates that nothing uses with `cargo +nightly udeps --workspace --all-targets`.
+Every dependency in a `Cargo.toml` is pinned to an exact version, for example `tokio = "=1.54.2"`, so a build does not change by itself. Renovate opens a pull request for each new version, for the workspace, for the fuzz crate (`fuzz/`, a workspace of its own), the GitHub Actions and the Docker image. When you add a dependency, give its latest version with `=`, and commit the `Cargo.lock`. Check for crates that nothing uses with `cargo +nightly udeps --workspace --all-targets`.
 
 ## Formatting and lints
 

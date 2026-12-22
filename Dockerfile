@@ -35,7 +35,7 @@ RUN --mount=type=cache,id=t-rex-cargo-registry,target=/opt/cargo/registry \
  && cp "target/$(cat /rust-target)/${PROFILE}/server" /server
 
 # Runtime: distroless static, the server is a static binary. It has CA certificates and a non-root
-# user, but no shell or package manager. Pinned by digest so updates are proposed by Dependabot.
+# user, but no shell or package manager. Pinned by digest so updates are proposed by Renovate.
 FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5 AS runtime
 LABEL org.opencontainers.image.source="https://github.com/aellwein/t-rex"
 LABEL org.opencontainers.image.licenses="MIT"
