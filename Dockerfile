@@ -3,7 +3,7 @@
 # Each platform is built on a runner of its own architecture (see .github/workflows/release.yml),
 # so the build targets the architecture it runs on.
 
-FROM docker.io/clux/muslrust:stable@sha256:db43ddd96e649de0c8728b18500ee3175cd970412dbc048e1feb08b4ed6b95e1 AS builder
+FROM docker.io/clux/muslrust:stable@sha256:a9894a1f8bd8ea21c85530ca97c0502cec6abfce20a40ecfdc40fb6ca1e27b67 AS builder
 ARG TARGETARCH
 # release = the production profile; pass --build-arg PROFILE=ci for a faster build without LTO.
 ARG PROFILE=release
