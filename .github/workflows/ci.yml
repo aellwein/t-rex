@@ -52,7 +52,7 @@ jobs:
       - name: Install Dioxus CLI
         uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
-          tool: dioxus-cli@0.7.10
+          tool: dioxus-cli@0.7.12
 
       - name: Format
         run: cargo fmt --all -- --check
@@ -151,7 +151,7 @@ jobs:
       - name: Install cargo-llvm-cov and the Dioxus CLI
         uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
-          tool: cargo-llvm-cov,dioxus-cli@0.7.10
+          tool: cargo-llvm-cov,dioxus-cli@0.7.12
 
       # Builds the web app without coverage instrumentation. Instrumented builds cannot compile the
       # WASM web app, so the build runs first and the coverage step reuses its output.
