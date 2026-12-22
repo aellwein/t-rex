@@ -7,14 +7,17 @@ FROM docker.io/clux/muslrust:stable@sha256:db43ddd96e649de0c8728b18500ee3175cd97
 ARG TARGETARCH
 # release = the production profile; pass --build-arg PROFILE=ci for a faster build without LTO.
 ARG PROFILE=release
+# The version of dx has to match the dioxus crate. Renovate updates both together.
+# renovate: datasource=crate depName=dioxus-cli
+ARG DX_VERSION=0.7.10
 USER root
 WORKDIR /app
 
 # dx (the Dioxus CLI) builds the web app. It is downloaded only when the cache mount is empty and then
-# reused by later builds. The cache is per architecture, because the binary is.
+# reused by later builds. The cache is per architecture, because the binary is, and per version.
 COPY scripts/install-dx.sh .
-RUN --mount=type=cache,id=t-rex-dx-${TARGETARCH},target=/opt/dx-cache \
-    if [ ! -x /opt/dx-cache/bin/dx ]; then DX_INSTALL=/opt/dx-cache bash install-dx.sh; fi \
+RUN --mount=type=cache,id=t-rex-dx-${DX_VERSION}-${TARGETARCH},target=/opt/dx-cache \
+    if [ ! -x /opt/dx-cache/bin/dx ]; then DX_INSTALL=/opt/dx-cache bash install-dx.sh "v${DX_VERSION}"; fi \
  && cp /opt/dx-cache/bin/dx "${CARGO_HOME:-$HOME/.cargo}/bin/dx"
 
 # The Rust target triple for the platform this stage runs for.
