@@ -2,6 +2,10 @@
 
 All notable changes to t-rex are listed here, newest first. Each release is also published on the [GitHub releases page](https://github.com/aellwein/t-rex/releases).
 
+## Unreleased
+
+- **Changed:** the sign-in library `axum-oidc-auth` is updated from 0.1.0 to 1.0.0, the first release with a frozen API. t-rex keeps the encrypted cookie as its session, so nothing changes in the configuration. The cookie format is the same, so the sessions that exist should stay valid. If a user is sent to the sign-in again, that is the only effect. The 0.x versions of the library are discontinued.
+
 ## 1.0.11
 
 The sign-in library is now our own `axum-oidc-auth`, which replaces `axum-oidc-client`. Users sign in again after the upgrade, and the command line client must be updated with the server.

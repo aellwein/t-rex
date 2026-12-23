@@ -12,7 +12,7 @@ anyhow = "=1.0.105"
 pretty_env_logger = "=0.6.0"
 log = "=0.4.35"
 dotenvy = "=0.15.7"
-axum-oidc-auth = { version = "=0.1.0", features = ["login"] }
+axum-oidc-auth = { version = "=1.0.0", features = ["login"] }
 axum = { version = "=0.8.9", default-features = false, features = [
     "query",
     "json",
