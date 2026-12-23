@@ -9,7 +9,7 @@ ARG TARGETARCH
 ARG PROFILE=release
 # The version of dx has to match the dioxus crate. Renovate updates both together.
 # renovate: datasource=crate depName=dioxus-cli
-ARG DX_VERSION=0.7.10
+ARG DX_VERSION=0.7.12
 USER root
 WORKDIR /app
 
