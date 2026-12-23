@@ -35,6 +35,8 @@ jobs:
       TEST_POSTGRES_URL: postgres://t_rex:t_rex@localhost:5432/t_rex_test
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # Pinned to master, as the action's README recommends for an explicit toolchain input.
       # The master head is the same commit as the v1 tag.
@@ -42,17 +44,18 @@ jobs:
         uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: stable
-          components: rustfmt, clippy
+          components: rustfmt, clippy, llvm-tools-preview
           targets: wasm32-unknown-unknown
 
       - name: Cache Cargo
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
       # The server build runs `dx bundle` to embed the web app, so the Dioxus CLI must be on the PATH.
-      - name: Install Dioxus CLI
+      # cargo-llvm-cov runs the tests with coverage in the same job.
+      - name: Install Dioxus CLI and cargo-llvm-cov
         uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
         with:
-          tool: dioxus-cli@0.7.12
+          tool: dioxus-cli@0.7.12,cargo-llvm-cov
 
       - name: Format
         run: cargo fmt --all -- --check
@@ -74,16 +77,45 @@ jobs:
       - name: Fuzz targets build
         run: cargo check --manifest-path fuzz/Cargo.toml
 
+      # The tests run once, with coverage. The profile data of both test runs is kept, and the
+      # report is made after them, so it covers the default tests and the Postgres tests. The web
+      # app is built by the Build step above, so no coverage build has to produce it again. The
+      # instrumented build is separate from the plain one, because the compiler flags differ.
       - name: Test
         env:
           T_REX_SKIP_WEBAPP: "1"
-        run: cargo test --workspace
+        run: |
+          cargo llvm-cov clean --workspace
+          cargo llvm-cov --no-report --workspace
 
       # Both tests share one database and expect it empty, so they run one after the other.
       - name: Test Postgres
         env:
           T_REX_SKIP_WEBAPP: "1"
-        run: cargo test -p server -- --ignored --test-threads=1
+        run: cargo llvm-cov --no-report -p server -- --ignored --test-threads=1
+
+      # cargo-llvm-cov does not run doctests, so they run here.
+      - name: Test documentation examples
+        env:
+          T_REX_SKIP_WEBAPP: "1"
+        run: cargo test --workspace --doc
+
+      # The web app and the test server are left out of the report: the first is built for the
+      # browser, and the second is test code.
+      - name: Generate coverage report
+        env:
+          T_REX_SKIP_WEBAPP: "1"
+        run: cargo llvm-cov report --ignore-filename-regex 'test_server|crates/webapp/' --lcov --output-path lcov.info
+
+      # The Codecov token is read from the repository secret CODECOV_TOKEN.
+      - name: Upload coverage report
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        env:
+          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+        with:
+          files: ./lcov.info
+          flags: unittests
+          name: codecov
 
   # Runs the cargo-fuzz target for five minutes after each push to main. It does not run on pull
   # requests, including Renovate pull requests. The seed inputs run in the check job's tests on every change.
@@ -124,51 +156,3 @@ jobs:
           path: fuzz/artifacts/decode_dto
           if-no-files-found: ignore
           retention-days: 14
-
-  # Measures test coverage of the workspace and uploads it to Codecov. The Postgres tests are
-  # left out, so the report covers the default test run. The Codecov token is read from the
-  # repository secret CODECOV_TOKEN. The server build embeds the web app, so this job sets up
-  # the WASM target and the Dioxus CLI as the check job does.
-  coverage:
-    name: coverage
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      # Pinned to master, as the action's README recommends for an explicit toolchain input.
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
-        with:
-          toolchain: stable
-          components: llvm-tools-preview
-          targets: wasm32-unknown-unknown
-
-      - name: Install cargo-llvm-cov and the Dioxus CLI
-        uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
-        with:
-          tool: cargo-llvm-cov,dioxus-cli@0.7.12
-
-      # Builds the web app without coverage instrumentation. Instrumented builds cannot compile the
-      # WASM web app, so the build runs first and the coverage step reuses its output.
-      - name: Build the web app
-        run: cargo build --workspace
-
-      - name: Generate coverage report
-        env:
-          T_REX_SKIP_WEBAPP: "1"
-        # The web app has no tests yet, and the test server is test code. Both are left out of the report.
-        run: cargo llvm-cov --workspace --exclude webapp --ignore-filename-regex test_server --lcov --output-path lcov.info
-
-      - name: Upload coverage report
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
-        env:
-          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
-        with:
-          files: ./lcov.info
-          flags: unittests
-          name: codecov
