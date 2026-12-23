@@ -7,7 +7,8 @@ FROM docker.io/clux/muslrust:stable@sha256:a9894a1f8bd8ea21c85530ca97c0502cec6ab
 ARG TARGETARCH
 # release = the production profile; pass --build-arg PROFILE=ci for a faster build without LTO.
 ARG PROFILE=release
-# The version of dx has to match the dioxus crate. Renovate updates both together.
+# The minor version of dx has to match the dioxus crate (0.7). The patch version may differ: some
+# patch releases are published for the CLI only. Renovate groups both when both have an update.
 # renovate: datasource=crate depName=dioxus-cli
 ARG DX_VERSION=0.7.10
 USER root

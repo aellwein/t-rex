@@ -5,7 +5,7 @@
   ],
   "packageRules": [
     {
-      "description": "The Dioxus crates and the dx CLI have to be on the same version",
+      "description": "The Dioxus crates and the dx CLI have to be on the same minor version (0.7). Their patch versions may differ, because some patch releases are published for the CLI only, so a group can hold just the CLI",
       "matchPackageNames": [
         "dioxus",
         "dioxus-html",
