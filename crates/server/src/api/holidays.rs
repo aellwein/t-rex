@@ -307,3 +307,149 @@ mod ics_tests {
         assert!(result.map(|days| days.is_empty()).unwrap_or(true));
     }
 }
+
+#[cfg(test)]
+mod handler_tests {
+    use serde_json::json;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::TcpListener;
+
+    use super::*;
+
+    const ICS: &str = "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nDTSTART;VALUE=DATE:20260101\r\nSUMMARY:Neujahr\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+
+    /// Answers every request on a local port with these bytes, and returns the address.
+    async fn serve(response: Vec<u8>) -> String {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            while let Ok((mut stream, _)) = listener.accept().await {
+                let response = response.clone();
+                tokio::spawn(async move {
+                    let mut buffer = [0u8; 2048];
+                    let _ = stream.read(&mut buffer).await;
+                    let _ = stream.write_all(&response).await;
+                    let _ = stream.shutdown().await;
+                });
+            }
+        });
+        format!("http://127.0.0.1:{port}/holidays.ics")
+    }
+
+    fn http(status: &str, body: &[u8]) -> Vec<u8> {
+        let mut out = format!(
+            "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+            body.len()
+        )
+        .into_bytes();
+        out.extend_from_slice(body);
+        out
+    }
+
+    async fn import_from(url: &str) -> ApiResult<Json<HolidayImportResult>> {
+        let state = AppState::in_memory("alex").await;
+        let input: HolidayImport = serde_json::from_value(json!({ "url": url })).unwrap();
+        import(State(state), CurrentUser("alex".into()), Json(input)).await
+    }
+
+    fn bad_request_message(result: ApiResult<Json<HolidayImportResult>>) -> String {
+        let ApiError::BadRequest(message) = result.unwrap_err() else {
+            unreachable!()
+        };
+        message
+    }
+
+    #[tokio::test]
+    async fn a_calendar_address_is_fetched_and_its_days_are_added() {
+        let url = serve(http("200 OK", ICS.as_bytes())).await;
+        let Json(result) = import_from(&url).await.expect("the import works");
+        assert_eq!((result.added, result.existing), (1, 0));
+    }
+
+    #[tokio::test]
+    async fn an_address_that_answers_with_an_error_is_a_bad_request() {
+        let url = serve(http("404 Not Found", b"nope")).await;
+        let message = bad_request_message(import_from(&url).await);
+        assert_eq!(message, "the address answered with HTTP 404");
+    }
+
+    #[tokio::test]
+    async fn an_address_that_cannot_be_reached_is_a_bad_request() {
+        // A port that was just free and has no listener any more.
+        let port = {
+            let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+            listener.local_addr().unwrap().port()
+        };
+        let message = bad_request_message(import_from(&format!("http://127.0.0.1:{port}/")).await);
+        assert_eq!(message, "the address could not be reached");
+    }
+
+    #[tokio::test]
+    async fn a_calendar_that_is_too_large_is_refused() {
+        let big = vec![b'x'; MAX_ICS_BYTES + 1];
+        let url = serve(http("200 OK", &big)).await;
+        let message = bad_request_message(import_from(&url).await);
+        assert_eq!(message, "the calendar file is too large");
+    }
+
+    #[tokio::test]
+    async fn a_web_address_that_is_not_http_is_refused() {
+        let message = bad_request_message(import_from("ftp://example.com/a.ics").await);
+        assert_eq!(message, "the address must start with http:// or https://");
+    }
+
+    #[tokio::test]
+    async fn pasted_text_that_is_too_large_is_refused() {
+        let state = AppState::in_memory("alex").await;
+        let input = HolidayImportText {
+            text: "x".repeat(MAX_ICS_BYTES + 1),
+        };
+        let result = import_text(State(state), CurrentUser("alex".into()), Json(input)).await;
+        assert!(matches!(
+            result,
+            Err(ApiError::BadRequest(message)) if message == "the calendar file is too large"
+        ));
+    }
+
+    #[tokio::test]
+    async fn a_broken_file_never_stores_a_holiday() {
+        let state = AppState::in_memory("alex").await;
+        let result =
+            add_from_calendar(&state, "alex", "BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART\n").await;
+        // Either an empty import or a parse error, never a stored holiday or a crash.
+        match result {
+            Ok(done) => assert_eq!((done.added, done.existing), (0, 0)),
+            Err(error) => assert!(matches!(error, ApiError::BadRequest(_))),
+        }
+    }
+
+    #[test]
+    fn escapes_in_text_values_are_undone() {
+        assert_eq!(unescape_text(r"Line one\nLine two"), "Line one\nLine two");
+        assert_eq!(unescape_text(r"Line one\NLine two"), "Line one\nLine two");
+        assert_eq!(unescape_text(r"a\, b\; c\\ d"), "a, b; c\\ d");
+        assert_eq!(unescape_text("plain"), "plain");
+        assert_eq!(
+            unescape_text("ends with a backslash\\"),
+            "ends with a backslash"
+        );
+    }
+
+    #[test]
+    fn dates_that_are_not_dates_are_skipped() {
+        for start in ["20261301", "20260230", "2026-01-01", "abc", "2026"] {
+            let ics = format!(
+                "BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART;VALUE=DATE:{start}\nSUMMARY:x\nEND:VEVENT\nEND:VCALENDAR\n"
+            );
+            assert_eq!(parse_ics(&ics).unwrap(), vec![], "{start}");
+        }
+    }
+
+    #[test]
+    fn an_end_before_the_start_gives_one_day_and_long_events_are_capped() {
+        let one = "BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART;VALUE=DATE:20260105\nDTEND;VALUE=DATE:20260101\nSUMMARY:x\nEND:VEVENT\nEND:VCALENDAR\n";
+        assert_eq!(parse_ics(one).unwrap().len(), 1);
+        let long = "BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART;VALUE=DATE:20260101\nDTEND;VALUE=DATE:20300101\nSUMMARY:x\nEND:VEVENT\nEND:VCALENDAR\n";
+        assert_eq!(parse_ics(long).unwrap().len() as i64, MAX_SPAN_DAYS);
+    }
+}

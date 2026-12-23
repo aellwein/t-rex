@@ -192,4 +192,145 @@ mod tests {
         .await;
         assert!(result.is_ok());
     }
+
+    fn account() -> SessionAccount {
+        SessionAccount(Account {
+            handle: "alex".into(),
+            email: Some("alex@example.com".into()),
+            name: Some("Alex".into()),
+        })
+    }
+
+    fn query(port: u16, state: &str) -> Query<LoginQuery> {
+        Query(LoginQuery {
+            port,
+            state: state.into(),
+        })
+    }
+
+    const GOOD_STATE: &str = "0123456789abcdef-_ABCDEF";
+
+    fn bad_request<T: std::fmt::Debug>(result: ApiResult<T>) -> String {
+        let ApiError::BadRequest(message) = result.unwrap_err() else {
+            unreachable!()
+        };
+        message
+    }
+
+    #[tokio::test]
+    async fn the_login_sends_a_code_to_the_local_port_and_the_code_can_be_exchanged() {
+        let state = AppState::in_memory("alex").await;
+        let redirect = login(State(state.clone()), account(), query(40123, GOOD_STATE))
+            .await
+            .expect("the login works");
+        let response = axum::response::IntoResponse::into_response(redirect);
+        let location = response.headers()["location"].to_str().unwrap().to_string();
+        let prefix = "http://127.0.0.1:40123/callback?code=";
+        assert!(location.starts_with(prefix), "{location}");
+        let (code, returned) = location[prefix.len()..].split_once("&state=").unwrap();
+        assert_eq!(returned, GOOD_STATE, "the state is sent back unchanged");
+        assert_eq!(code.len(), 43, "32 random bytes, base64 without padding");
+
+        let (status, Json(created)) = exchange(
+            State(state),
+            Json(CliTokenRequest {
+                code: code.into(),
+                device: "CLI".into(),
+            }),
+        )
+        .await
+        .expect("the code is valid");
+        assert_eq!(status, StatusCode::CREATED);
+        assert!(created.token.starts_with("trx_"));
+    }
+
+    #[tokio::test]
+    async fn two_logins_get_different_codes() {
+        let state = AppState::in_memory("alex").await;
+        let mut locations = Vec::new();
+        for _ in 0..2 {
+            let redirect = login(State(state.clone()), account(), query(40123, GOOD_STATE))
+                .await
+                .unwrap();
+            let response = axum::response::IntoResponse::into_response(redirect);
+            locations.push(response.headers()["location"].to_str().unwrap().to_string());
+        }
+        assert_ne!(locations[0], locations[1]);
+    }
+
+    #[tokio::test]
+    async fn a_privileged_port_is_refused() {
+        let state = AppState::in_memory("alex").await;
+        for port in [0, 80, 1023] {
+            let message =
+                bad_request(login(State(state.clone()), account(), query(port, GOOD_STATE)).await);
+            assert_eq!(message, "the port must be 1024 or higher", "port {port}");
+        }
+        assert!(
+            login(State(state), account(), query(1024, GOOD_STATE))
+                .await
+                .is_ok()
+        );
+    }
+
+    #[tokio::test]
+    async fn a_state_of_the_wrong_length_or_with_odd_characters_is_refused() {
+        let state = AppState::in_memory("alex").await;
+        let too_long = "a".repeat(129);
+        for bad in [
+            "short",
+            "with spaces in the state",
+            "semi;colon;in;the;state",
+            too_long.as_str(),
+        ] {
+            let message =
+                bad_request(login(State(state.clone()), account(), query(40123, bad)).await);
+            assert_eq!(message, "invalid state parameter", "{bad}");
+        }
+        for good in ["a".repeat(16), "a".repeat(128)] {
+            assert!(
+                login(State(state.clone()), account(), query(40123, &good))
+                    .await
+                    .is_ok()
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn the_device_name_must_have_one_to_a_hundred_characters() {
+        let state = AppState::in_memory("alex").await;
+        for (index, device) in ["", "   ", &"d".repeat(101)].into_iter().enumerate() {
+            let code = format!("code-{index}");
+            issue_code(&state, &code, valid_until()).await;
+            let result = exchange(
+                State(state.clone()),
+                Json(CliTokenRequest {
+                    code,
+                    device: device.into(),
+                }),
+            )
+            .await;
+            assert_eq!(
+                bad_request(result),
+                "the device name must have 1 to 100 characters"
+            );
+        }
+        issue_code(&state, "code-ok", valid_until()).await;
+        let longest = "d".repeat(100);
+        let result = exchange(
+            State(state),
+            Json(CliTokenRequest {
+                code: "code-ok".into(),
+                device: longest,
+            }),
+        )
+        .await;
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn base64_without_padding_uses_the_url_alphabet() {
+        assert_eq!(base64_url(&[0xfb, 0xff, 0xfe]), "-__-");
+        assert_eq!(base64_url(&[1]), "AQ");
+    }
 }

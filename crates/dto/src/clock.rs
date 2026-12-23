@@ -170,3 +170,92 @@ pub mod iso_date {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use serde::{Deserialize, Serialize};
+    use time::macros::{date, datetime};
+
+    use super::*;
+
+    #[test]
+    fn the_local_offset_is_set_once_and_defaults_to_utc() {
+        // Setting UTC is the default, so this cannot change what other tests see.
+        set_local_offset(UtcOffset::UTC);
+        set_local_offset(UtcOffset::from_hms(5, 0, 0).unwrap());
+        assert_eq!(local_offset(), UtcOffset::UTC, "only the first call counts");
+        assert_eq!(
+            local_minute(datetime!(2026-03-04 23:59:30 UTC)),
+            "2026-03-04 23:59"
+        );
+    }
+
+    #[test]
+    fn dates_answer_the_questions_of_the_calendar() {
+        let day = date!(2026 - 03 - 04); // a Wednesday
+        assert_eq!(day.month_number(), 3);
+        assert_eq!(day.day_number(), 4);
+        assert_eq!(day.days_from_monday(), 2);
+        assert_eq!(day.num_days_in_month(), 31);
+        assert_eq!(date!(2024 - 02 - 10).num_days_in_month(), 29, "leap year");
+        assert_eq!(day.dotted(), "04.03.2026");
+        assert_eq!(day.pred_opt(), Some(date!(2026 - 03 - 03)));
+        assert_eq!(day.with_day(31), Some(date!(2026 - 03 - 31)));
+        assert_eq!(day.with_day(32), None, "no such day");
+        assert_eq!(day.with_day(0), None);
+        assert_eq!(day.with_day(u32::MAX), None, "too large for a day");
+        assert_eq!(
+            date!(2026 - 02 - 10).with_day(30),
+            None,
+            "February has no 30th"
+        );
+    }
+
+    #[test]
+    fn dates_and_timestamps_are_written_and_read_in_the_api_formats() {
+        let day = date!(2026 - 03 - 04);
+        assert_eq!(format_ymd(day), "2026-03-04");
+        assert_eq!(parse_ymd("2026-03-04").unwrap(), day);
+        assert!(parse_ymd("04.03.2026").is_err());
+        assert_eq!(
+            date_minute(datetime!(2026-03-04 09:05:59 UTC)),
+            "2026-03-04 09:05"
+        );
+        let stamp = parse_rfc3339("2026-03-04T09:05:00+02:00").unwrap();
+        assert_eq!(
+            stamp.unix_timestamp(),
+            datetime!(2026-03-04 07:05 UTC).unix_timestamp()
+        );
+        assert!(parse_rfc3339("yesterday").is_none());
+    }
+
+    #[derive(Debug, PartialEq, Serialize, Deserialize)]
+    struct Holder {
+        #[serde(with = "iso_date")]
+        day: Date,
+        #[serde(with = "iso_date::option")]
+        maybe: Option<Date>,
+    }
+
+    #[test]
+    fn dates_in_json_are_text_and_a_missing_one_is_null() {
+        let both = Holder {
+            day: date!(2026 - 03 - 04),
+            maybe: Some(date!(2026 - 12 - 31)),
+        };
+        let json = serde_json::to_string(&both).unwrap();
+        assert_eq!(json, r#"{"day":"2026-03-04","maybe":"2026-12-31"}"#);
+        assert_eq!(serde_json::from_str::<Holder>(&json).unwrap(), both);
+
+        let none = Holder {
+            day: date!(2026 - 03 - 04),
+            maybe: None,
+        };
+        let json = serde_json::to_string(&none).unwrap();
+        assert_eq!(json, r#"{"day":"2026-03-04","maybe":null}"#);
+        assert_eq!(serde_json::from_str::<Holder>(&json).unwrap(), none);
+
+        assert!(serde_json::from_str::<Holder>(r#"{"day":"4.3.2026","maybe":null}"#).is_err());
+        assert!(serde_json::from_str::<Holder>(r#"{"day":"2026-03-04","maybe":"soon"}"#).is_err());
+    }
+}
