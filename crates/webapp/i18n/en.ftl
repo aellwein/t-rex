@@ -163,3 +163,8 @@ tokens-revoke = Revoke
 tokens-revoke-confirm = Revoke this token? The computer that uses it is signed out.
 tokens-expires = Expires
 tokens-expired = Expired
+
+### Footer
+footer-project = Project on GitHub
+footer-commit = commit { $hash }
+footer-version = version { $version }

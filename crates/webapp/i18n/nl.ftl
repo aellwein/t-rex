@@ -136,3 +136,8 @@ tokens-revoke = Intrekken
 tokens-revoke-confirm = Dit token intrekken? De computer die het gebruikt wordt afgemeld.
 tokens-expires = Verloopt
 tokens-expired = Verlopen
+
+### Footer
+footer-project = Project op GitHub
+footer-commit = commit { $hash }
+footer-version = versie { $version }

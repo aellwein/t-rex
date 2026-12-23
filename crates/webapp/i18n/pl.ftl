@@ -136,3 +136,8 @@ tokens-revoke = Unieważnij
 tokens-revoke-confirm = Unieważnić ten token? Komputer, który go używa, zostanie wylogowany.
 tokens-expires = Wygasa
 tokens-expired = Wygasł
+
+### Footer
+footer-project = Projekt na GitHub
+footer-commit = commit { $hash }
+footer-version = wersja { $version }

@@ -655,6 +655,20 @@ async fn version_reports_the_build() {
     assert!(body["version"].is_string());
 }
 
+#[test]
+fn only_a_hexadecimal_hash_is_a_commit() {
+    let sha = "A1B2c3d4e5f60718293a4b5c6d7e8f9012345678";
+    assert_eq!(super::commit_of(Some(sha)), Some(sha.to_ascii_lowercase()));
+    assert_eq!(
+        super::commit_of(Some("abc1234")),
+        Some("abc1234".to_string())
+    );
+    assert_eq!(super::commit_of(Some("abc123")), None, "too short");
+    assert_eq!(super::commit_of(Some("VERGEN_IDEMPOTENT_OUTPUT")), None);
+    assert_eq!(super::commit_of(Some("")), None);
+    assert_eq!(super::commit_of(None), None);
+}
+
 #[tokio::test]
 async fn every_interface_language_can_be_saved() {
     let app = app().await;

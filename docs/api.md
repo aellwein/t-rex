@@ -41,7 +41,7 @@ Sort order of lists:
 | Method | Path                           | Notes                                                                      |
 | ------ | ------------------------------ | -------------------------------------------------------------------------- |
 | GET    | `/api/v1/health`               | Liveness, returns `ok`                                                     |
-| GET    | `/api/v1/version`              | Build version of the server                                                |
+| GET    | `/api/v1/version`              | Build version of the server, and the full hash of its commit if known      |
 | GET    | `/api/v1/me`                   | The signed-in account (`email`, `name`)                                    |
 | GET    | `/api/v1/settings`             | Defaults until first saved                                                 |
 | PUT    | `/api/v1/settings`             | Full settings object: `theme`, `language`, `daily_minutes`, `show_email`,  |

@@ -76,13 +76,23 @@ async fn health() -> &'static str {
     "ok"
 }
 
+/// The commit of the build, from the hash that git reported at build time. It is only a commit if
+/// it is a hexadecimal hash of at least 7 characters. Anything else, such as the placeholder that
+/// the build writes outside a git checkout, is no commit.
+fn commit_of(sha: Option<&str>) -> Option<String> {
+    sha.filter(|sha| sha.len() >= 7 && sha.bytes().all(|b| b.is_ascii_hexdigit()))
+        .map(str::to_ascii_lowercase)
+}
+
 /// The build the server runs. Taken from git at build time, see `build.rs`.
 async fn version() -> Json<dto::VersionInfo> {
+    let sha = option_env!("VERGEN_GIT_SHA");
     let version = option_env!("VERGEN_GIT_DESCRIBE")
-        .or(option_env!("VERGEN_GIT_SHA"))
+        .or(sha)
         .unwrap_or("unknown");
     Json(dto::VersionInfo {
         version: version.to_string(),
+        commit: commit_of(sha),
     })
 }
 
