@@ -1,11 +1,11 @@
 //! Runs a parsed command against the server.
 
 use dto::clock::DateExt;
-use std::{env, fs, process};
+use std::{env, fs, path::Path, process};
 
 use anyhow::{Context, Result, anyhow, bail};
 use dto::{
-    AbsenceKind, AbsenceKindInput, BlockError, DurationUnit, Holiday, HolidayImport,
+    AbsenceKind, AbsenceKindInput, BlockError, CreatedToken, DurationUnit, Holiday, HolidayImport,
     HolidayImportResult, HolidayImportText, HolidayInput, Language, PendingStart, Project,
     ProjectInput, Settings, TimeBlock, TimeEntry, TimeEntryInput, TokenInfo, builtin_themes,
     duration_minutes, format_clock, parse_clock, parse_signed_hours, resolve_block,
@@ -26,7 +26,11 @@ use crate::{
 
 /// Runs the command. Errors are shown to the user as they are.
 pub fn run(cli: Cli) -> Result<()> {
-    let saved = config::load()?;
+    run_with(cli, config::load()?)
+}
+
+/// Runs the command with the configuration that was read from the config file.
+fn run_with(cli: Cli, saved: Config) -> Result<()> {
     let server = cli.server.clone().or_else(|| saved.server.clone());
     match cli.command {
         Command::Login { device } => sign_in(server, device),
@@ -65,35 +69,56 @@ fn dispatch(client: &Client, command: Command) -> Result<()> {
 
 /// Signs in through the browser and saves the token. See [`crate::login`] for the steps.
 fn sign_in(server: Option<String>, device: Option<String>) -> Result<()> {
+    sign_in_to(server, device, &config::path()?, login::sign_in)
+}
+
+/// Signs in with `signer` and saves the token to the config file at `path`.
+fn sign_in_to(
+    server: Option<String>,
+    device: Option<String>,
+    path: &Path,
+    signer: impl FnOnce(&str, &str) -> Result<CreatedToken>,
+) -> Result<()> {
     let server = server.context("no server address: pass --server <URL> once, for example `t-rex login --server https://t-rex.example.com`")?;
     let device = device.unwrap_or_else(default_device);
-    let created = login::sign_in(&server, &device)?;
-    config::save(&Config {
-        server: Some(server),
-        token: Some(created.token),
-        token_id: Some(created.id),
-    })?;
+    let created = signer(&server, &device)?;
+    config::save_to(
+        path,
+        &Config {
+            server: Some(server),
+            token: Some(created.token),
+            token_id: Some(created.id),
+        },
+    )?;
     println!(
         "Signed in. Token \"{}\" saved to {}.",
         created.name,
-        config::path()?.display()
+        path.display()
     );
     Ok(())
 }
 
 /// Revokes the token on the server, if it is still known there, and forgets it locally. A failed revoke is a warning, not an error.
 fn sign_out(saved: Config) -> Result<()> {
+    sign_out_to(saved, &config::path()?)
+}
+
+/// Revokes the token and writes the config without it to the file at `path`.
+fn sign_out_to(saved: Config, path: &Path) -> Result<()> {
     if let (Some(server), Some(token), Some(id)) = (&saved.server, &saved.token, saved.token_id) {
         let client = Client::new(server, Some(token.clone()))?;
         if let Err(err) = client.delete(&format!("/api/v1/tokens/{id}")) {
             eprintln!("warning: could not revoke the token on the server: {err:#}");
         }
     }
-    config::save(&Config {
-        server: saved.server,
-        token: None,
-        token_id: None,
-    })?;
+    config::save_to(
+        path,
+        &Config {
+            server: saved.server,
+            token: None,
+            token_id: None,
+        },
+    )?;
     println!("Signed out. This computer no longer has a token.");
     Ok(())
 }
