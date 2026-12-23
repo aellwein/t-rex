@@ -4,6 +4,7 @@ All notable changes to t-rex are listed here, newest first. Each release is also
 
 ## Unreleased
 
+- **Changed:** the CI runs the tests once, with coverage, in the same job as the checks, so the web app and the dependencies are not built a second time in a separate coverage job. The coverage report now includes the Postgres tests.
 - **Changed:** the sign-in library `axum-oidc-auth` is updated from 0.1.0 to 1.0.0, the first release with a frozen API. t-rex keeps the encrypted cookie as its session, so nothing changes in the configuration. The cookie format is the same, so the sessions that exist should stay valid. If a user is sent to the sign-in again, that is the only effect. The 0.x versions of the library are discontinued.
 - **Fixed:** the month detail of the reports (title, column headers, the empty text and the totals) is translated into Spanish, French, Italian, Japanese, Dutch, Polish, Portuguese, Russian and Chinese. It was shown in English in these languages.
 - **Added:** the web app, the settings and the command line client support Czech, Korean, Turkish and Ukrainian (`cs`, `ko`, `tr`, `uk`). Everything in the web app is translated, and `t-rex settings set language` accepts the new codes.
