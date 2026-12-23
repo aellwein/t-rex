@@ -35,9 +35,37 @@ pub enum Language {
     Zh,
     /// Japanese.
     Ja,
+    /// Czech.
+    Cs,
+    /// Korean.
+    Ko,
+    /// Turkish.
+    Tr,
+    /// Ukrainian.
+    Uk,
 }
 
 impl Language {
+    /// Every value, `System` first. Keep it in step with the enum: the tests check it.
+    pub const ALL: [Language; 16] = [
+        Language::System,
+        Language::En,
+        Language::De,
+        Language::Ru,
+        Language::Fr,
+        Language::Es,
+        Language::It,
+        Language::Pt,
+        Language::Nl,
+        Language::Pl,
+        Language::Zh,
+        Language::Ja,
+        Language::Cs,
+        Language::Ko,
+        Language::Tr,
+        Language::Uk,
+    ];
+
     /// The code of the language as the settings store it and the URLs use.
     ///
     /// # Examples
@@ -62,6 +90,10 @@ impl Language {
             Language::Pl => "pl",
             Language::Zh => "zh",
             Language::Ja => "ja",
+            Language::Cs => "cs",
+            Language::Ko => "ko",
+            Language::Tr => "tr",
+            Language::Uk => "uk",
         }
     }
 
@@ -89,6 +121,10 @@ impl Language {
             "pl" => Some(Language::Pl),
             "zh" => Some(Language::Zh),
             "ja" => Some(Language::Ja),
+            "cs" => Some(Language::Cs),
+            "ko" => Some(Language::Ko),
+            "tr" => Some(Language::Tr),
+            "uk" => Some(Language::Uk),
             _ => None,
         }
     }
@@ -278,24 +314,58 @@ mod tests {
 
     #[test]
     fn string_conversions_round_trip() {
-        let all = [
-            Language::System,
-            Language::En,
-            Language::De,
-            Language::Ru,
-            Language::Fr,
-            Language::Es,
-            Language::It,
-            Language::Pt,
-            Language::Nl,
-            Language::Pl,
-            Language::Zh,
-            Language::Ja,
-        ];
-        for language in all {
+        for language in Language::ALL {
             assert_eq!(Language::parse(language.as_str()), Some(language));
         }
         assert_eq!(Language::parse("xx"), None);
+    }
+
+    #[test]
+    fn all_lists_every_language_once() {
+        // The exhaustive match stops compiling when a language is added without a number here.
+        fn number(language: Language) -> usize {
+            match language {
+                Language::System => 0,
+                Language::En => 1,
+                Language::De => 2,
+                Language::Ru => 3,
+                Language::Fr => 4,
+                Language::Es => 5,
+                Language::It => 6,
+                Language::Pt => 7,
+                Language::Nl => 8,
+                Language::Pl => 9,
+                Language::Zh => 10,
+                Language::Ja => 11,
+                Language::Cs => 12,
+                Language::Ko => 13,
+                Language::Tr => 14,
+                Language::Uk => 15,
+            }
+        }
+        for (index, language) in Language::ALL.into_iter().enumerate() {
+            assert_eq!(
+                number(language),
+                index,
+                "{} is out of place",
+                language.as_str()
+            );
+        }
+        assert_eq!(Language::ALL.len(), number(Language::Uk) + 1);
+    }
+
+    #[test]
+    fn the_new_languages_use_their_iso_codes_in_json() {
+        for (language, code) in [
+            (Language::Cs, "cs"),
+            (Language::Ko, "ko"),
+            (Language::Tr, "tr"),
+            (Language::Uk, "uk"),
+        ] {
+            let json = serde_json::to_string(&language).unwrap();
+            assert_eq!(json, format!("\"{code}\""));
+            assert_eq!(serde_json::from_str::<Language>(&json).unwrap(), language);
+        }
     }
 
     #[test]

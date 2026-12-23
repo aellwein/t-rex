@@ -861,24 +861,11 @@ fn value_of(s: &Settings, key: SettingKey) -> String {
 
 /// The language codes the settings accept, separated by commas, for the help text.
 fn language_codes() -> String {
-    [
-        Language::System,
-        Language::En,
-        Language::De,
-        Language::Ru,
-        Language::Fr,
-        Language::Es,
-        Language::It,
-        Language::Pt,
-        Language::Nl,
-        Language::Pl,
-        Language::Zh,
-        Language::Ja,
-    ]
-    .iter()
-    .map(|language| language.as_str())
-    .collect::<Vec<_>>()
-    .join(", ")
+    Language::ALL
+        .iter()
+        .map(|language| language.as_str())
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// Runs a token command. Listing shows id, name, creation and expiry; the secret is never shown again.

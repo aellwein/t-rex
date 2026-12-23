@@ -85,7 +85,7 @@ The rules live in `crates/dto/` so the server and the web app agree on them.
 - Dioxus 0.7 compiled to WASM with `dx`. Routes are in `crates/webapp/src/routes.rs`; one module per page in `crates/webapp/src/pages/`.
 - `crates/webapp/src/api.rs` is the only place that calls the REST API. It follows `Page<T>` responses until all items are loaded.
 - Shared UI state is a global signal (`STATE` in `crates/webapp/src/common/state.rs`). The header and settings read it.
-- Languages: English, German, French, Spanish, Italian, Portuguese, Dutch, Polish, Russian, Chinese and Japanese, plus "system" which follows the browser. Strings are Fluent files in `crates/webapp/i18n/`, loaded through `dioxus-i18n`.
+- Languages: English, German, French, Spanish, Italian, Portuguese, Dutch, Polish, Russian, Chinese, Japanese, Czech, Korean, Turkish and Ukrainian, plus "system" which follows the browser. The language list of the settings page is sorted by the names of the languages in their own language (`LANGUAGE_OPTIONS`); a test checks the order. Strings are Fluent files in `crates/webapp/i18n/`, loaded through `dioxus-i18n`.
 - Themes: built-in and popular colour schemes are defined in `crates/dto/src/theme.rs` and `crates/dto/src/theme/popular.rs`, so the server can validate a theme id.
 
 ## Build and embedding
