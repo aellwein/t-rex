@@ -92,7 +92,9 @@ jobs:
       - name: Test Postgres
         env:
           T_REX_SKIP_WEBAPP: "1"
-        run: cargo llvm-cov --no-report -p server -- --ignored --test-threads=1
+        # Runs on the whole workspace like the step before, so the test binaries are reused. With
+        # `-p server` cargo resolves other features and builds the dependencies again.
+        run: cargo llvm-cov --no-report --workspace -- --ignored --test-threads=1
 
       # cargo-llvm-cov does not run doctests, so they run here.
       - name: Test documentation examples
