@@ -57,6 +57,10 @@ fn i18n_config() -> I18nConfig {
         .with_locale((langid!("pl"), include_str!("../i18n/pl.ftl")))
         .with_locale((langid!("zh"), include_str!("../i18n/zh.ftl")))
         .with_locale((langid!("ja"), include_str!("../i18n/ja.ftl")))
+        .with_locale((langid!("cs"), include_str!("../i18n/cs.ftl")))
+        .with_locale((langid!("ko"), include_str!("../i18n/ko.ftl")))
+        .with_locale((langid!("tr"), include_str!("../i18n/tr.ftl")))
+        .with_locale((langid!("uk"), include_str!("../i18n/uk.ftl")))
 }
 
 #[component]

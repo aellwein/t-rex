@@ -64,6 +64,10 @@ pub fn language_from_tag(tag: &str) -> Option<Language> {
         // Simplified Chinese is the only Chinese translation; all `zh` tags use it.
         "zh" => Some(Language::Chinese),
         "ja" => Some(Language::Japanese),
+        "cs" => Some(Language::Czech),
+        "ko" => Some(Language::Korean),
+        "tr" => Some(Language::Turkish),
+        "uk" => Some(Language::Ukrainian),
         _ => None,
     }
 }

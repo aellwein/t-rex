@@ -94,14 +94,17 @@ An import reports how many holidays were added. Days that already have a holiday
 
 ## Settings
 
-| Field                | Meaning                                                                      |
-| -------------------- | ---------------------------------------------------------------------------- |
-| `theme`              | `system`, or the id of a colour theme                                        |
-| `language`           | `system`, `en`, `de`, `fr`, `es`, `it`, `pt`, `nl`, `pl`, `ru`, `zh` or `ja` |
-| `daily_minutes`      | Expected working time per day, in minutes                                    |
-| `show_email`         | Show the account's email in the header instead of its name                   |
-| `break_minutes`      | Unpaid break per working day, in minutes; new days start with it             |
-| `carry_over_minutes` | Overtime (or deficit) from before the recorded time, in signed minutes       |
+| Field                | Meaning                                                                     |
+| -------------------- | --------------------------------------------------------------------------- |
+| `theme`              | `system`, or the id of a colour theme                                       |
+| `language`           | `system`, `en`, `de`, `fr`, `es`, `it`, `pt`, `nl`, `pl`, `ru`, `zh`, `ja`, |
+|                      | `cs`, `ko`, `tr` or `uk`                                                    |
+| `daily_minutes`      | Expected working time per day, in minutes                                   |
+| `show_email`         | Show the account's email in the header instead of its name                  |
+| `break_minutes`      | Unpaid break per working day, in minutes; new days start with it            |
+| `carry_over_minutes` | Overtime (or deficit) from before the recorded time, in signed minutes      |
+
+A new language code can be added in a later release, as a compatible change. A client that reads the settings must not fail on a code it does not know.
 
 ## Examples
 

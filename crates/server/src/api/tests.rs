@@ -672,7 +672,9 @@ fn only_a_hexadecimal_hash_is_a_commit() {
 #[tokio::test]
 async fn every_interface_language_can_be_saved() {
     let app = app().await;
-    for language in ["fr", "es", "it", "pt", "nl", "pl", "zh", "ja"] {
+    for language in [
+        "fr", "es", "it", "pt", "nl", "pl", "zh", "ja", "cs", "ko", "tr", "uk",
+    ] {
         let (status, body) = call(
             &app,
             Method::PUT,
@@ -680,7 +682,11 @@ async fn every_interface_language_can_be_saved() {
             Some(json!({ "theme": "system", "language": language, "daily_minutes": 480 })),
         )
         .await;
-        assert_eq!(status, StatusCode::OK, "{language} should be accepted");
+        assert_eq!(
+            status,
+            StatusCode::OK,
+            "{language} should be accepted: {body}"
+        );
         assert_eq!(body["language"], language);
     }
 }

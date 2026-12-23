@@ -5,7 +5,7 @@ use dioxus_i18n::{prelude::*, t};
 use dto::{format_signed_hours, parse_signed_hours, Settings};
 
 use crate::api;
-use crate::common::prelude::{get_preferred_language, Language};
+use crate::common::prelude::{get_preferred_language, Language, LANGUAGE_OPTIONS};
 use crate::components::ui::{
     BUTTON_PRIMARY, CARD, ERROR_TEXT, INPUT, LABEL, PAGE_TITLE, SUCCESS_TEXT,
 };
@@ -26,6 +26,10 @@ pub fn to_app_language(language: dto::Language) -> Language {
         dto::Language::Pl => Language::Polish,
         dto::Language::Zh => Language::Chinese,
         dto::Language::Ja => Language::Japanese,
+        dto::Language::Cs => Language::Czech,
+        dto::Language::Ko => Language::Korean,
+        dto::Language::Tr => Language::Turkish,
+        dto::Language::Uk => Language::Ukrainian,
     }
 }
 
@@ -170,17 +174,14 @@ pub fn SettingsPage() -> Element {
                             language.set(dto::Language::parse(&evt.value()).unwrap_or(dto::Language::System));
                         },
                         option { value: "system", selected: "{language() == dto::Language::System}", {language_system} }
-                        option { value: "en", selected: "{language() == dto::Language::En}", "English" }
-                        option { value: "de", selected: "{language() == dto::Language::De}", "Deutsch" }
-                        option { value: "ru", selected: "{language() == dto::Language::Ru}", "Русский" }
-                        option { value: "fr", selected: "{language() == dto::Language::Fr}", "Français" }
-                        option { value: "es", selected: "{language() == dto::Language::Es}", "Español" }
-                        option { value: "it", selected: "{language() == dto::Language::It}", "Italiano" }
-                        option { value: "pt", selected: "{language() == dto::Language::Pt}", "Português" }
-                        option { value: "nl", selected: "{language() == dto::Language::Nl}", "Nederlands" }
-                        option { value: "pl", selected: "{language() == dto::Language::Pl}", "Polski" }
-                        option { value: "zh", selected: "{language() == dto::Language::Zh}", "中文" }
-                        option { value: "ja", selected: "{language() == dto::Language::Ja}", "日本語" }
+                        for option in LANGUAGE_OPTIONS.iter() {
+                            option {
+                                key: "{option.language.as_str()}",
+                                value: option.language.as_str(),
+                                selected: language() == option.language,
+                                {option.name}
+                            }
+                        }
                     }
                 }
                 div { class: "flex flex-col gap-1",
