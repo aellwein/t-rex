@@ -48,6 +48,14 @@ END
 $$;
 "#;
 
+/// The statements for one kind of database.
+fn sql_for(backend: DatabaseBackend) -> &'static str {
+    match backend {
+        DatabaseBackend::Postgres => POSTGRES_UP,
+        _ => SQLITE_UP,
+    }
+}
+
 #[async_trait::async_trait]
 impl MigrationTrait for Migration {
     fn name(&self) -> &str {
@@ -55,10 +63,7 @@ impl MigrationTrait for Migration {
     }
 
     async fn up(&self, manager: &SchemaManager<'_>) -> Result<(), DbErr> {
-        let sql = match manager.get_database_backend() {
-            DatabaseBackend::Postgres => POSTGRES_UP,
-            _ => SQLITE_UP,
-        };
+        let sql = sql_for(manager.get_database_backend());
         manager.get_connection().execute_unprepared(sql).await?;
         Ok(())
     }
@@ -67,5 +72,38 @@ impl MigrationTrait for Migration {
         Err(DbErr::Custom(
             "the list of language codes is not put back".to_string(),
         ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_database_gets_its_own_statements() {
+        let postgres = sql_for(DatabaseBackend::Postgres);
+        assert!(
+            postgres.contains("pg_constraint"),
+            "PostgreSQL drops the constraint"
+        );
+        assert!(
+            !postgres.contains("settings_new"),
+            "PostgreSQL keeps its table"
+        );
+        let sqlite = sql_for(DatabaseBackend::Sqlite);
+        assert!(sqlite.contains("ALTER TABLE settings_new RENAME TO settings"));
+        assert!(
+            !sqlite.contains("CHECK (language"),
+            "the new table has no list of codes"
+        );
+    }
+
+    #[tokio::test]
+    async fn the_list_of_codes_is_not_put_back() {
+        let conn = crate::db::connect("sqlite::memory:")
+            .await
+            .expect("database");
+        let manager = SchemaManager { conn: &conn };
+        assert!(Migration.down(&manager).await.is_err());
     }
 }

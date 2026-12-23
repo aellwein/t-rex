@@ -150,11 +150,12 @@ mod tests {
         assert_eq!(row.try_get::<i64>("", "carry_over_minutes").unwrap(), -90);
 
         for code in ["cs", "ko", "tr", "uk"] {
-            conn.execute_unprepared(&format!(
-                "INSERT INTO settings (user_id, language) VALUES ('user-{code}', '{code}')"
-            ))
-            .await
-            .unwrap_or_else(|e| panic!("{code} should be accepted: {e}"));
+            let saved = conn
+                .execute_unprepared(&format!(
+                    "INSERT INTO settings (user_id, language) VALUES ('user-{code}', '{code}')"
+                ))
+                .await;
+            assert!(saved.is_ok(), "{code} should be accepted: {saved:?}");
         }
         // The other constraints stay.
         let refused = conn
