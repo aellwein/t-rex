@@ -2,17 +2,27 @@
 
 All notable changes to t-rex are listed here, newest first. Each release is also published on the [GitHub releases page](https://github.com/aellwein/t-rex/releases).
 
-## Unreleased
+## 1.0.12
 
-- **Changed:** the CI runs the tests once, with coverage, in the same job as the checks, so the web app and the dependencies are not built a second time in a separate coverage job. The coverage report now includes the Postgres tests.
-- **Changed:** the sign-in library `axum-oidc-auth` is updated from 0.1.0 to 1.0.0, the first release with a frozen API. t-rex keeps the encrypted cookie as its session, so nothing changes in the configuration. The cookie format is the same, so the sessions that exist should stay valid. If a user is sent to the sign-in again, that is the only effect. The 0.x versions of the library are discontinued.
-- **Fixed:** the month detail of the reports (title, column headers, the empty text and the totals) is translated into Spanish, French, Italian, Japanese, Dutch, Polish, Portuguese, Russian and Chinese. It was shown in English in these languages.
+t-rex is now available in Czech, Korean, Turkish and Ukrainian, the language list of the settings page is sorted, the footer shows the commit of the build, and the sign-in library is `axum-oidc-auth` 1.0.0. The database gets one migration, and the command line client must be updated with the server.
+
 - **Added:** the web app, the settings and the command line client support Czech, Korean, Turkish and Ukrainian (`cs`, `ko`, `tr`, `uk`). Everything in the web app is translated, and `t-rex settings set language` accepts the new codes.
 - **Changed:** the language list of the settings page is sorted by the names of the languages. "System" stays on top, then the Latin-script names follow in alphabetical order, then Russian and Ukrainian, then Korean, Japanese and Chinese.
-- **Changed:** the database no longer keeps its own list of language codes (a new migration removes the `CHECK` on `settings.language`; SQLite rebuilds the `settings` table and keeps all rows). The `Language` type is the only list, so a new language needs no migration. The migration runs once at the next start.
-- **Changed:** update the command line client together with the server. An older client cannot read the settings of a user who chose one of the new languages and reports an error.
 - **Added:** the page footer shows `Project on GitHub | commit abc1234 | version x.y.z`. The first part links to the project, the second to the commit of the build on GitHub, and the labels are translated into all languages of the app. The commit is missing if the server was built outside a git checkout.
 - **Added:** `GET /api/v1/version` has the new field `commit`, the full hash of the commit of the build. It is left out if the build knows no commit. Clients that ignore unknown fields, as the API requires, need no change.
+- **Fixed:** the month detail of the reports (title, column headers, the empty text and the totals) is translated into Spanish, French, Italian, Japanese, Dutch, Polish, Portuguese, Russian and Chinese. It was shown in English in these languages.
+- **Changed:** the sign-in library `axum-oidc-auth` is updated from 0.1.0 to 1.0.0, the first release with a frozen API. t-rex keeps the encrypted cookie as its session, so nothing changes in the configuration. The cookie format is the same, so the sessions that exist should stay valid. If a user is sent to the sign-in again, that is the only effect. The 0.x versions of the library are discontinued.
+- **Changed:** the database no longer keeps its own list of language codes (a new migration removes the `CHECK` on `settings.language`; SQLite rebuilds the `settings` table and keeps all rows). The `Language` type is the only list, so a new language needs no migration. The migration runs once at the first start of the new version.
+- **Changed:** update the command line client together with the server. An older client cannot read the settings of a user who chose one of the new languages and reports an error.
+- **Changed:** `tokio` and `vergen-gitcl` are updated, and the image is built on a newer `muslrust` base image. Renovate replaces Dependabot for the updates of dependencies and tool versions.
+- **Changed:** the tests of the holiday import, the command line login, the dates and the command line client are extended. The coverage of the workspace without the web app rises from 88.7 to 95.8 percent.
+- **Changed:** the CI runs the tests once, with coverage, in the same job as the checks, so the web app and the dependencies are not built a second time in a separate coverage job. The coverage report now includes the Postgres tests.
+
+Upgrade from 1.0.11 with `helm upgrade`. No values change. Check these first:
+
+- **Database:** the first start of the new version runs the migration. During a rolling update with several replicas, a user who picks a new language on a new replica can get an error from an old replica until the update is finished.
+- **Command line client:** install the new `t-rex` together with the server.
+- **Sign-in:** after the upgrade, open the page once. The sessions should stay valid, and if you are sent to the sign-in, that is the only effect.
 
 ## 1.0.11
 
