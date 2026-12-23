@@ -92,7 +92,7 @@ The rules live in `crates/dto/` so the server and the web app agree on them.
 
 - The server embeds the web app in its binary (the `embed` feature, on by default). `crates/server/build.rs` runs `dx bundle --web --release` into `target/webapp-build` before the server compiles, and `embed.rs` embeds that output with `rust-embed`.
 - The web app is rebuilt when its sources or `crates/dto/` change. Set `T_REX_SKIP_WEBAPP` to reuse the last build.
-- `build.rs` also records the git version, which `/api/v1/version` and the page footer show.
+- `build.rs` also records the git version and the commit, which `/api/v1/version` and the page footer show. The footer links to the project and to the commit on GitHub.
 - The web app build uses its own target directory, so the nested build does not wait for the outer cargo lock.
 
 ## Security notes

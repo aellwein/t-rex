@@ -136,3 +136,8 @@ tokens-revoke = Revoca
 tokens-revoke-confirm = Revocare questo token? Il computer che lo usa verrà disconnesso.
 tokens-expires = Scade
 tokens-expired = Scaduto
+
+### Footer
+footer-project = Progetto su GitHub
+footer-commit = commit { $hash }
+footer-version = versione { $version }

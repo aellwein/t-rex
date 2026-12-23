@@ -136,3 +136,8 @@ tokens-revoke = 撤销
 tokens-revoke-confirm = 撤销此令牌？使用它的计算机将退出登录。
 tokens-expires = 过期时间
 tokens-expired = 已过期
+
+### Footer
+footer-project = GitHub 上的项目
+footer-commit = 提交 { $hash }
+footer-version = 版本 { $version }

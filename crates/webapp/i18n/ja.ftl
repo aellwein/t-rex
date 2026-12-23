@@ -136,3 +136,8 @@ tokens-revoke = 取り消す
 tokens-revoke-confirm = このトークンを取り消しますか？ 使用中のコンピューターはサインアウトされます。
 tokens-expires = 有効期限
 tokens-expired = 期限切れ
+
+### Footer
+footer-project = GitHub のプロジェクト
+footer-commit = コミット { $hash }
+footer-version = バージョン { $version }

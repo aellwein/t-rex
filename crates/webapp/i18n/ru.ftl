@@ -159,3 +159,8 @@ tokens-revoke = Отозвать
 tokens-revoke-confirm = Отозвать этот токен? Компьютер, который его использует, выйдет из системы.
 tokens-expires = Истекает
 tokens-expired = Истёк
+
+### Footer
+footer-project = Проект на GitHub
+footer-commit = коммит { $hash }
+footer-version = версия { $version }

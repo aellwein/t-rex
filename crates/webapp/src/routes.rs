@@ -70,6 +70,25 @@ fn is_signed_out<T>(result: &api::ApiResult<T>) -> bool {
     matches!(result, Err(api::ApiError::Status { code: 401, .. }))
 }
 
+/// The project on GitHub, which the footer links to.
+const REPOSITORY_URL: &str = "https://github.com/aellwein/t-rex";
+
+/// The style of the links in the footer.
+const FOOTER_LINK: &str = "underline hover:text-neutral-700 dark:hover:text-neutral-200";
+
+/// The longest commit hash the footer shows.
+const SHORT_COMMIT_LEN: usize = 7;
+
+/// The first characters of a commit hash, which is what the footer shows.
+fn short_commit(commit: &str) -> &str {
+    commit.get(..SHORT_COMMIT_LEN).unwrap_or(commit)
+}
+
+/// The page of a commit on GitHub.
+fn commit_url(commit: &str) -> String {
+    format!("{REPOSITORY_URL}/commit/{commit}")
+}
+
 /// Page frame shared by every route: header, navigation and the current page.
 #[component]
 pub fn Shell() -> Element {
@@ -98,9 +117,10 @@ pub fn Shell() -> Element {
         }
     });
 
-    let version_label = match &*version.read() {
-        Some(Ok(info)) => format!("build {}", info.version),
-        _ => String::new(),
+    // The version and the commit of the build, once the server has answered.
+    let build = match &*version.read() {
+        Some(Ok(info)) => Some((info.version.clone(), info.commit.clone())),
+        _ => None,
     };
 
     // The name is shown unless the user chose to show the email instead.
@@ -130,8 +150,52 @@ pub fn Shell() -> Element {
             }
             main { Outlet::<Route> {} }
             footer { class: "mt-8 text-xs text-neutral-500 dark:text-neutral-400 text-center print:hidden",
-                {version_label}
+                a { class: FOOTER_LINK, href: REPOSITORY_URL, target: "_blank", rel: "noopener noreferrer",
+                    {t!("footer-project")}
+                }
+                if let Some((version, commit)) = build {
+                    if let Some(commit) = commit {
+                        span { class: "mx-2", aria_hidden: "true", "|" }
+                        a {
+                            class: FOOTER_LINK,
+                            href: commit_url(&commit),
+                            target: "_blank",
+                            rel: "noopener noreferrer",
+                            {t!("footer-commit", hash: short_commit(&commit))}
+                        }
+                    }
+                    span { class: "mx-2", aria_hidden: "true", "|" }
+                    span { {t!("footer-version", version: version)} }
+                }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_footer_shows_seven_characters_of_the_commit() {
+        assert_eq!(
+            short_commit("a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"),
+            "a1b2c3d"
+        );
+        assert_eq!(short_commit("a1b2c3d"), "a1b2c3d");
+    }
+
+    #[test]
+    fn a_short_commit_is_shown_as_it_is() {
+        assert_eq!(short_commit("abc"), "abc");
+        assert_eq!(short_commit(""), "");
+    }
+
+    #[test]
+    fn the_commit_links_to_its_page_on_github() {
+        assert_eq!(
+            commit_url("a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"),
+            "https://github.com/aellwein/t-rex/commit/a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
+        );
     }
 }

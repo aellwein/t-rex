@@ -5,6 +5,8 @@ All notable changes to t-rex are listed here, newest first. Each release is also
 ## Unreleased
 
 - **Changed:** the sign-in library `axum-oidc-auth` is updated from 0.1.0 to 1.0.0, the first release with a frozen API. t-rex keeps the encrypted cookie as its session, so nothing changes in the configuration. The cookie format is the same, so the sessions that exist should stay valid. If a user is sent to the sign-in again, that is the only effect. The 0.x versions of the library are discontinued.
+- **Added:** the page footer shows `Project on GitHub | commit abc1234 | version x.y.z`. The first part links to the project, the second to the commit of the build on GitHub, and the labels are translated into all languages of the app. The commit is missing if the server was built outside a git checkout.
+- **Added:** `GET /api/v1/version` has the new field `commit`, the full hash of the commit of the build. It is left out if the build knows no commit. Clients that ignore unknown fields, as the API requires, need no change.
 
 ## 1.0.11
 
