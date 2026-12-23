@@ -277,6 +277,44 @@ mod tests {
     use super::*;
 
     #[test]
+    fn validate_checks_the_theme_and_both_limits_of_a_day() {
+        assert!(Settings::default().validate().is_ok());
+
+        let unknown_theme = Settings {
+            theme: "no-such-theme".into(),
+            ..Settings::default()
+        };
+        assert_eq!(
+            unknown_theme.validate().unwrap_err(),
+            "unknown theme 'no-such-theme'"
+        );
+
+        let long_break = Settings {
+            break_minutes: MINUTES_PER_DAY + 1,
+            ..Settings::default()
+        };
+        assert_eq!(
+            long_break.validate().unwrap_err(),
+            format!("break_minutes must be at most {MINUTES_PER_DAY}")
+        );
+        let long_day = Settings {
+            daily_minutes: MINUTES_PER_DAY + 1,
+            ..Settings::default()
+        };
+        assert_eq!(
+            long_day.validate().unwrap_err(),
+            format!("daily_minutes must be at most {MINUTES_PER_DAY}")
+        );
+
+        let full_day = Settings {
+            break_minutes: MINUTES_PER_DAY,
+            daily_minutes: MINUTES_PER_DAY,
+            ..Settings::default()
+        };
+        assert!(full_day.validate().is_ok(), "the limit itself is allowed");
+    }
+
+    #[test]
     fn defaults_follow_the_system_and_are_eight_hours() {
         let settings = Settings::default();
         assert_eq!(settings.theme, "system");

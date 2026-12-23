@@ -1019,3 +1019,36 @@ async fn a_repeated_token_name_gets_the_creation_time() {
     assert!(names[1].starts_with("alex@laptop ("), "got {}", names[1]);
     assert!(names[1].ends_with(')'));
 }
+
+#[tokio::test]
+async fn one_holiday_can_be_read_and_unknown_ones_are_not_found() {
+    let app = app().await;
+    let (status, body) = call(
+        &app,
+        Method::POST,
+        "/api/v1/holidays",
+        Some(json!({ "date": "2026-12-25", "name": "Christmas" })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let id = body["id"].as_i64().unwrap();
+
+    let (status, body) = call(&app, Method::GET, &format!("/api/v1/holidays/{id}"), None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["name"], "Christmas");
+
+    let unknown = id + 1000;
+    let uri = format!("/api/v1/holidays/{unknown}");
+    let (status, _) = call(&app, Method::GET, &uri, None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let (status, _) = call(&app, Method::DELETE, &uri, None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let (status, _) = call(
+        &app,
+        Method::PUT,
+        &uri,
+        Some(json!({ "date": "2026-12-26", "name": "Boxing Day" })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}
