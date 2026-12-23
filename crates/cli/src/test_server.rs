@@ -2,11 +2,49 @@
 //! what it received, so a test can check the method, the path, the token and the body.
 
 use std::{
+    fs,
     io::{BufRead, BufReader, ErrorKind, Read, Write},
     net::{TcpListener, TcpStream},
+    path::{Path, PathBuf},
+    sync::atomic::{AtomicUsize, Ordering},
     thread::{self, JoinHandle},
     time::{Duration, Instant},
 };
+
+/// A new folder in the system's temp folder that is removed when it goes out of scope. Tests use it
+/// for files, so no test ever touches the config folder of the user.
+pub struct TempDir(PathBuf);
+
+impl TempDir {
+    /// Creates an empty folder with a name that no other test uses.
+    pub fn new() -> Self {
+        static COUNTER: AtomicUsize = AtomicUsize::new(0);
+        let path = std::env::temp_dir().join(format!(
+            "t-rex-test-{}-{}",
+            std::process::id(),
+            COUNTER.fetch_add(1, Ordering::Relaxed)
+        ));
+        fs::create_dir_all(&path).expect("creating a temp folder");
+        Self(path)
+    }
+
+    /// The path of a file in the folder. The file itself is not created.
+    pub fn file(&self, name: &str) -> PathBuf {
+        self.0.join(name)
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+impl AsRef<Path> for TempDir {
+    fn as_ref(&self) -> &Path {
+        &self.0
+    }
+}
 
 /// One canned answer: the status code and the body.
 pub struct Reply {
