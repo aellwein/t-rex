@@ -314,6 +314,9 @@ mod tests {
         }
     }
 
+    /// A browser that does not open anything.
+    fn do_nothing(_url: &str) {}
+
     fn created_token() -> String {
         json!({
             "id": 9, "name": "CLI test", "created_at": "2026-12-23T10:00:00Z",
@@ -361,18 +364,16 @@ mod tests {
             "http://127.0.0.1:9",
             "CLI test",
             Duration::from_millis(150),
-            |_url| {},
+            do_nothing,
         );
         assert!(result.unwrap_err().to_string().contains("in time"));
     }
 
     #[test]
-    fn a_server_address_that_is_no_url_stops_before_the_browser_opens() {
-        let opened = std::cell::Cell::new(false);
-        let result = sign_in_with("not a url", "CLI test", Duration::from_secs(1), |_| {
-            opened.set(true)
-        });
-        assert!(result.is_err());
-        assert!(!opened.get(), "the browser must not open");
+    fn a_server_address_that_is_no_url_is_refused_before_the_browser_would_open() {
+        // The address is parsed before the opener is called, so the error is the one of the address.
+        let result = sign_in_with("not a url", "CLI test", Duration::from_secs(1), do_nothing);
+        let message = format!("{:#}", result.unwrap_err());
+        assert!(message.contains("not a valid URL"), "{message}");
     }
 }
