@@ -45,7 +45,8 @@
       ],
       "matchStrings": [
         "# renovate: datasource=(?<datasource>[a-z-]+) depName=(?<depName>\\S+)\\s+ARG \\w+=(?<currentValue>\\S+)"
-      ]
+      ],
+      "versioningTemplate": "semver"
     }
   ]
 }
