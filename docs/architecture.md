@@ -26,7 +26,7 @@ Inside `crates/server/src`:
 | `store/`     | Database queries. Handlers call the store; the store knows nothing about HTTP.                       |
 | `entity/`    | SeaORM models of the tables.                                                                         |
 | `migration/` | Schema changes as SeaORM migrations.                                                                 |
-| `embed.rs`   | Serves the embedded web app and redirects signed-out browsers to sign-in.                            |
+| `embed.rs`   | Serves the embedded web app, compressed and cached, and redirects signed-out browsers to sign-in.    |
 
 ## Request flow
 
@@ -91,6 +91,8 @@ The rules live in `crates/dto/` so the server and the web app agree on them.
 ## Build and embedding
 
 - The server embeds the web app in its binary (the `embed` feature, on by default). `crates/server/build.rs` runs `dx bundle --web --release` into `target/webapp-build` before the server compiles, and `embed.rs` embeds that output with `rust-embed`.
+- The build removes the output directory first, because `dx` keeps the hashed files of earlier builds in it and `rust-embed` embeds everything in the directory.
+- `embed.rs` sends text, code and icon files as brotli or gzip when the browser accepts it. It compresses each file once, at the best level, in the background at start. Files with a content hash in their name (`app-dxh1234.css`) get `Cache-Control: private, max-age=31536000, immutable`; the index page gets `no-cache`. Every file has an `ETag` per encoding, and a repeated request gets `304`. The cache control is `private` because the files are served to signed-in users only.
 - The web app is rebuilt when its sources or `crates/dto/` change. Set `T_REX_SKIP_WEBAPP` to reuse the last build.
 - `build.rs` also records the git version and the commit, which `/api/v1/version` and the page footer show. The footer links to the project and to the commit on GitHub.
 - The web app build uses its own target directory, so the nested build does not wait for the outer cargo lock.

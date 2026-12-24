@@ -2,6 +2,14 @@
 
 All notable changes to t-rex are listed here, newest first. Each release is also published on the [GitHub releases page](https://github.com/aellwein/t-rex/releases).
 
+## Unreleased
+
+The web app loads faster and the server image gets smaller.
+
+- **Changed:** the server sends the web app's files compressed (brotli, or gzip if the browser takes nothing else). The WASM file shrinks from 2.0 MB to about 510 KB on the wire, and the favicon from 133 KB to 48 KB. Each file is compressed once, in the background at start, so no visitor waits for it.
+- **Changed:** files with a content hash in their name are cached by the browser for a year (`Cache-Control: private, max-age=31536000, immutable`), so a reload downloads nothing. The index page is revalidated on every visit, so a new release shows up on the next visit. Every file has an `ETag`, and a repeated request gets `304`. The cache control is `private` because the files are served to signed-in users only.
+- **Fixed:** the server binary no longer embeds the web app files of earlier builds. `dx` keeps them in its output directory, and a local checkout or a cached build directory had collected dozens of old WASM files of 2 MB each. The build now clears the directory first.
+
 ## 1.0.12
 
 t-rex is now available in Czech, Korean, Turkish and Ukrainian, the language list of the settings page is sorted, the footer shows the commit of the build, and the sign-in library is `axum-oidc-auth` 1.0.0. The database gets one migration, and the command line client must be updated with the server.

@@ -102,7 +102,11 @@ async fn run() -> Result<()> {
 
     let api = api::router(state);
     #[cfg(feature = "embed")]
-    let api = api.fallback(get(static_handler));
+    let api = {
+        // Compress the web app's files in the background, so that no visitor waits for it.
+        tokio::spawn(embed::warm_up());
+        api.fallback(get(static_handler))
+    };
     let app = api.layer(OidcLoginLayer::<api::IdClaims>::new(config));
 
     let addr = "0.0.0.0:8080";
