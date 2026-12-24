@@ -56,6 +56,10 @@ fn build_webapp() {
         }
     }
 
+    // dx keeps the hashed files of every earlier build in its output directory, and rust-embed
+    // embeds the whole directory. Start clean, so that only the current build is in the binary.
+    let _ = std::fs::remove_dir_all(root.join(WEBAPP_PUBLIC_DIR));
+
     let status = Command::new("dx")
         .args(["bundle", "--web", "--release"])
         .current_dir(&webapp)
