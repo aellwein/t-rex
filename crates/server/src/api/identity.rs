@@ -291,18 +291,11 @@ mod layer_tests {
         http::{Method, Request, StatusCode, header},
         routing::get,
     };
-    use axum_oidc_auth::login::{LoginConfig, OidcLoginLayer, Session};
+    use axum_oidc_auth::{builder::LoginLayer, login::Session};
     use tower::ServiceExt;
 
-    fn layer() -> OidcLoginLayer<IdClaims> {
-        let config = LoginConfig::new(
-            "https://idp.example",
-            "t-rex",
-            "http://localhost:8080/auth/callback",
-            "0123456789abcdef0123456789abcdef",
-        )
-        .unwrap();
-        OidcLoginLayer::new(config)
+    fn layer() -> LoginLayer<IdClaims> {
+        crate::test_login_layer()
     }
 
     async fn send(app: &Router, method: Method, uri: &str) -> axum::response::Response {

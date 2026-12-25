@@ -17,6 +17,8 @@ The server reads its settings from environment variables. A `.env` file in the w
 |                     |          |                         | `<APP_URL>/auth/callback`, so it must match the redirect  |
 |                     |          |                         | URI registered at the provider.                           |
 |                     |          |                         | It must use HTTPS, except for `localhost`.                |
+|                     |          |                         | Changing the host signs everybody out: the key of the     |
+|                     |          |                         | session cookie is derived from the host as well.          |
 | `DATABASE_URL`      | no       | unset                   | `postgres://USER@HOST:PORT/DB` for Postgres, or           |
 |                     |          |                         | `sqlite://PATH`. Unset means SQLite at `T_REX_DB_PATH`.   |
 | `DATABASE_PASSWORD` | no       | unset                   | Postgres password. Never put it in `DATABASE_URL`: the    |
