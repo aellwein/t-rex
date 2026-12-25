@@ -7,12 +7,14 @@
 #![forbid(unsafe_code)]
 use std::{env, time::Duration};
 
-use anyhow::Result;
+use anyhow::{Context, Result, anyhow};
+use axum::Router;
 #[cfg(feature = "embed")]
 use axum::routing::get;
-use axum_oidc_auth::login::{LoginConfig, OidcLoginLayer};
+use axum_oidc_auth::{Host, OidcAuth, builder::LoginLayer};
 use log::info;
 use tokio::net::TcpListener;
+use url::Url;
 
 #[cfg(feature = "embed")]
 use embed::static_handler;
@@ -53,23 +55,77 @@ fn main() -> Result<()> {
 }
 
 /// The settings of the browser sign-in. It fails, and so does the start of the server, if the cookie
-/// secret has fewer than 32 bytes or if `app_url` is not an HTTPS URL or a loopback URL.
-fn login_config(
+/// secret has fewer than 32 bytes, if `app_url` is not an HTTPS URL or a loopback URL, or if another
+/// setting is not valid. The error names the setting.
+fn oidc_auth(
     issuer: &str,
     client_id: &str,
     client_secret: &str,
     app_url: &str,
     cookie_secret: &str,
-) -> Result<LoginConfig> {
-    Ok(LoginConfig::new(
-        issuer,
-        client_id,
-        format!("{}/auth/callback", app_url.trim_end_matches('/')),
-        cookie_secret,
-    )?
-    .with_client_secret(client_secret)
-    .with_session_max_age(SESSION_MAX_AGE)
-    .with_post_logout_redirect("/"))
+) -> Result<OidcAuth> {
+    let url = Url::parse(app_url).with_context(|| {
+        format!("APP_URL: '{app_url}' is not an address such as https://t-rex.example.com")
+    })?;
+    let host = url
+        .host_str()
+        .ok_or_else(|| anyhow!("APP_URL: '{app_url}' has no host"))?;
+    // The host the browser uses, with its port unless it is the default one of the scheme.
+    let name = match url.port() {
+        Some(port) => format!("{host}:{port}"),
+        None => host.to_string(),
+    };
+    let redirect = format!("{}/auth/callback", app_url.trim_end_matches('/'));
+    OidcAuth::builder()
+        .host(Host::builder(name).provider(issuer).login(|login| {
+            login
+                .confidential_client(client_id, client_secret)
+                .redirect_uri(redirect)
+                .session_secret(cookie_secret)
+                .session(|session| session.max_age(SESSION_MAX_AGE))
+                .post_logout_redirect("/")
+        }))
+        .build()
+        .map_err(|err| anyhow!("the sign-in settings are not valid: {err}"))
+}
+
+/// The layer that runs the browser sign-in in front of every route.
+fn sign_in_layer(
+    issuer: &str,
+    client_id: &str,
+    client_secret: &str,
+    app_url: &str,
+    cookie_secret: &str,
+) -> Result<LoginLayer<api::IdClaims>> {
+    let auth = oidc_auth(issuer, client_id, client_secret, app_url, cookie_secret)?;
+    Ok(auth.login_layer()?)
+}
+
+/// The whole application: the REST API and, with the `embed` feature, the web app, all behind the
+/// sign-in. With the web app it also starts to compress its files in the background, so that no
+/// visitor waits for it.
+fn app(state: api::AppState, login: LoginLayer<api::IdClaims>) -> Router {
+    let api = api::router(state);
+    #[cfg(feature = "embed")]
+    let api = {
+        tokio::spawn(embed::warm_up());
+        api.fallback(get(static_handler))
+    };
+    api.layer(login)
+}
+
+/// A sign-in layer for the tests of other modules. It never talks to the provider, which is
+/// asked only when a request needs the sign-in to finish.
+#[cfg(test)]
+pub(crate) fn test_login_layer() -> LoginLayer<api::IdClaims> {
+    sign_in_layer(
+        "https://idp.example",
+        "t-rex",
+        "secret",
+        "http://localhost:8080",
+        "0123456789abcdef0123456789abcdef",
+    )
+    .expect("valid test settings")
 }
 
 /// Sets up and runs the server.
@@ -85,7 +141,7 @@ async fn run() -> Result<()> {
     let app_url = env::var("APP_URL").unwrap_or_else(|_| "http://localhost:8080".to_string());
     let cookie_secret = env::var("COOKIE_SECRET").expect("COOKIE_SECRET env variable");
 
-    let config = login_config(
+    let login = sign_in_layer(
         &issuer,
         &client_id,
         &client_secret,
@@ -100,14 +156,7 @@ async fn run() -> Result<()> {
     info!("database ready at {}", database.describe());
     let state = api::AppState::new(conn);
 
-    let api = api::router(state);
-    #[cfg(feature = "embed")]
-    let api = {
-        // Compress the web app's files in the background, so that no visitor waits for it.
-        tokio::spawn(embed::warm_up());
-        api.fallback(get(static_handler))
-    };
-    let app = api.layer(OidcLoginLayer::<api::IdClaims>::new(config));
+    let app = app(state, login);
 
     let addr = "0.0.0.0:8080";
     let listener = TcpListener::bind(addr).await?;
@@ -125,6 +174,14 @@ async fn run() -> Result<()> {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(feature = "embed")]
+    use axum::http::header;
+    use axum::{
+        body::Body,
+        http::{Request, StatusCode},
+    };
+    use tower::ServiceExt;
+
     use super::*;
 
     const SECRET: &str = "0123456789abcdef0123456789abcdef";
@@ -132,7 +189,7 @@ mod tests {
     #[test]
     fn a_secret_of_32_bytes_and_a_loopback_address_are_accepted() {
         assert!(
-            login_config(
+            oidc_auth(
                 "https://idp.example",
                 "id",
                 "s",
@@ -142,7 +199,7 @@ mod tests {
             .is_ok()
         );
         assert!(
-            login_config(
+            oidc_auth(
                 "https://idp.example",
                 "id",
                 "s",
@@ -155,7 +212,7 @@ mod tests {
 
     #[test]
     fn a_short_secret_is_refused() {
-        let error = login_config(
+        let error = oidc_auth(
             "https://idp.example",
             "id",
             "s",
@@ -172,7 +229,7 @@ mod tests {
     #[test]
     fn a_public_address_without_https_is_refused() {
         assert!(
-            login_config(
+            oidc_auth(
                 "https://idp.example",
                 "id",
                 "s",
@@ -181,5 +238,62 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    #[test]
+    fn an_address_that_is_not_a_url_is_refused_and_named() {
+        for bad in ["t-rex.example.com", "", "https://", "not a url"] {
+            let error = oidc_auth("https://idp.example", "id", "s", bad, SECRET).unwrap_err();
+            assert!(error.to_string().contains("APP_URL"), "{bad:?}: {error}");
+        }
+    }
+
+    #[test]
+    fn the_port_of_the_address_is_part_of_the_host_and_the_redirect_uri() {
+        // The builder checks that the redirect URI is on the host of its settings, so a wrong
+        // host or port would be refused here.
+        for url in [
+            "http://localhost:8080",
+            "http://127.0.0.1:9000/",
+            "https://t-rex.example.com",
+            "https://t-rex.example.com:8443",
+            "https://t-rex.example.com/",
+        ] {
+            assert!(
+                oidc_auth("https://idp.example", "id", "s", url, SECRET).is_ok(),
+                "{url}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_address_without_a_host_is_refused_and_named() {
+        for bad in ["mailto:someone@example.com", "data:text/plain,hello"] {
+            let error = oidc_auth("https://idp.example", "id", "s", bad, SECRET).unwrap_err();
+            assert_eq!(error.to_string(), format!("APP_URL: '{bad}' has no host"));
+        }
+    }
+
+    #[tokio::test]
+    async fn the_application_puts_the_api_and_the_web_app_behind_the_sign_in() {
+        let state = api::AppState::new(store::test_db().await);
+        let app = app(state, test_login_layer());
+        let get = |uri: &str| {
+            let request = Request::builder().uri(uri).body(Body::empty()).unwrap();
+            app.clone().oneshot(request)
+        };
+
+        let api = get("/api/v1/projects").await.unwrap();
+        assert_eq!(api.status(), StatusCode::UNAUTHORIZED);
+
+        #[cfg(feature = "embed")]
+        {
+            let page = get("/entries").await.unwrap();
+            assert_eq!(page.status(), StatusCode::SEE_OTHER);
+            assert_eq!(
+                page.headers()[header::LOCATION],
+                "/auth?return_to=%2Fentries"
+            );
+        }
     }
 }
