@@ -2,14 +2,21 @@
 
 All notable changes to t-rex are listed here, newest first. Each release is also published on the [GitHub releases page](https://github.com/aellwein/t-rex/releases).
 
-## Unreleased
+## 1.1.0
 
-The web app loads faster, the server image gets smaller, and the sign-in library is updated to 2.0.0, which signs everybody out once.
+The sign-in library is `axum-oidc-auth` 2.0.0, the web app loads much faster, and the server image gets smaller.
 
+**Before you upgrade:**
+
+- **Everybody signs in again once in the web app.** The session cookie of an earlier version does not work with this one. The command line client keeps working, because it has its own tokens.
+- **With Postgres,** the chart replaces the pods one after the other. While old and new pods serve side by side, the browser can be sent to the sign-in more than once. It ends when the rollout is done.
+- **Nothing else needs to change.** There is no database migration, the REST API and the server settings are the same, and the command line client does not have to be updated.
+
+- **Changed:** the sign-in library `axum-oidc-auth` is updated from 1.0.0 to 2.0.0, which replaces its constructors with one builder. The configuration and the behaviour of the sign-in do not change, and neither do the settings of the server. **Everybody signs in again once after the upgrade**: the keys of the session cookie are derived from the host of `APP_URL` as well, so a cookie of 1.0.0 does not work. For the same reason, a change of the host in `APP_URL` signs everybody out. The server now checks all sign-in settings together at the start and names the setting that is wrong, and it reports an `APP_URL` that is not a URL.
 - **Changed:** the server sends the web app's files compressed (brotli, or gzip if the browser takes nothing else). The WASM file shrinks from 2.0 MB to about 510 KB on the wire, and the favicon from 133 KB to 48 KB. Each file is compressed once, in the background at start, so no visitor waits for it.
 - **Changed:** files with a content hash in their name are cached by the browser for a year (`Cache-Control: private, max-age=31536000, immutable`), so a reload downloads nothing. The index page is revalidated on every visit, so a new release shows up on the next visit. Every file has an `ETag`, and a repeated request gets `304`. The cache control is `private` because the files are served to signed-in users only.
-- **Changed:** the sign-in library `axum-oidc-auth` is updated from 1.0.0 to 2.0.0, which replaces its constructors with one builder. The configuration and the behaviour of the sign-in do not change, and neither do the settings of the server. **Everybody signs in again once after the upgrade**: the keys of the session cookie are derived from the host of `APP_URL` as well, so a cookie of 1.0.0 does not work. For the same reason, a change of the host in `APP_URL` signs everybody out. The server now checks all sign-in settings together at the start and names the setting that is wrong, and it reports an `APP_URL` that is not a URL.
 - **Fixed:** the server binary no longer embeds the web app files of earlier builds. `dx` keeps them in its output directory, and a local checkout or a cached build directory had collected dozens of old WASM files of 2 MB each. The build now clears the directory first.
+- **Changed:** `wasm-bindgen`, `js-sys`, `web-sys` and `vergen-gitcl` are updated, and the image is built on a newer `muslrust` base image.
 
 ## 1.0.12
 
