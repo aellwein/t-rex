@@ -10,13 +10,13 @@ Track the time you spend on projects and your time off (absences), day by day. A
 
 ## Screenshots
 
-| Reports by month, with PDF export          | Holidays, with iCalendar import                      |
-| ------------------------------------------ | ---------------------------------------------------- |
-| ![Reports](docs/screenshots/reports.png)   | ![Holidays](docs/screenshots/ical_import.png)        |
-| **Projects**                               | **Absence kinds**                                    |
-| ![Projects](docs/screenshots/projects.png) | ![Absence kinds](docs/screenshots/absence_kinds.png) |
-| **Settings and themes**                    |                                                      |
-| ![Settings](docs/screenshots/settings.png) |                                                      |
+| Calendar and time recording                          | Reports by month, with PDF export          |
+| ---------------------------------------------------- | ------------------------------------------ |
+| ![Calendar](docs/screenshots/calendar.png)           | ![Reports](docs/screenshots/reports.png)   |
+| **Holidays, with iCalendar import**                  | **Projects**                               |
+| ![Holidays](docs/screenshots/ical_import.png)        | ![Projects](docs/screenshots/projects.png) |
+| **Absence kinds**                                    | **Settings and themes**                    |
+| ![Absence kinds](docs/screenshots/absence_kinds.png) | ![Settings](docs/screenshots/settings.png) |
 
 ## Layout
 
