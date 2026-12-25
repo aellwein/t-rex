@@ -8,6 +8,16 @@
 
 Track the time you spend on projects and your time off (absences), day by day. A responsive web app, a command line client and a REST API share one server.
 
+## Screenshots
+
+| Reports by month, with PDF export          | Holidays, with iCalendar import                      |
+| ------------------------------------------ | ---------------------------------------------------- |
+| ![Reports](docs/screenshots/reports.png)   | ![Holidays](docs/screenshots/ical_import.png)        |
+| **Projects**                               | **Absence kinds**                                    |
+| ![Projects](docs/screenshots/projects.png) | ![Absence kinds](docs/screenshots/absence_kinds.png) |
+| **Settings and themes**                    |                                                      |
+| ![Settings](docs/screenshots/settings.png) |                                                      |
+
 ## Layout
 
 | Path             | What it is                                                                                        |
