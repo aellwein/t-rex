@@ -43,6 +43,20 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
 
 {{/* True when the app uses Postgres (a database URL is set) instead of the SQLite volume. */}}
+{{/* "true" if the sessions are kept in Postgres. Fails on a value that cannot work. */}}
+{{- define "t-rex.sessionsInPostgres" -}}
+{{- $store := .Values.session.store | default "cookie" }}
+{{- if not (has $store (list "cookie" "postgres")) }}
+{{- fail (printf "session.store is cookie or postgres, not %q" $store) }}
+{{- end }}
+{{- if eq $store "postgres" }}
+{{- if not .Values.database.url }}
+{{- fail "session.store postgres needs database.url" }}
+{{- end -}}
+true
+{{- end }}
+{{- end }}
+
 {{- define "t-rex.usesPostgres" -}}
 {{- if .Values.database.url }}true{{ end }}
 {{- end }}

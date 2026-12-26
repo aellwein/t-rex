@@ -249,21 +249,34 @@ dependencies = [
 
 [[package]]
 name = "axum-oidc-auth"
-version = "2.0.0"
+version = "2.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "977a2346d24f0746e322a71715acb6881dc972bd8d712a6a7286d868ec61507a"
+checksum = "b8577e217ef25632179266d0df83cb589fc40e574785b73ee0cbda8b20d0c41b"
 dependencies = [
  "aws-lc-rs",
  "axum-core",
  "base64 0.23.1",
  "http",
+ "http-body-util",
  "jsonwebtoken",
  "reqwest 0.13.5",
  "serde",
  "serde_json",
  "sha2 0.11.3",
  "thiserror 2.0.24",
+ "tokio",
  "tower",
+ "tracing",
+]
+
+[[package]]
+name = "axum-oidc-auth-postgres"
+version = "2.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3257fc1a561ae45ce4844a358d49b81a4e06ae6b5f8d7c2023b8cf8e8c69d7d3"
+dependencies = [
+ "axum-oidc-auth",
+ "sqlx",
 ]
 
 [[package]]
@@ -3989,6 +4002,7 @@ dependencies = [
  "async-trait",
  "axum",
  "axum-oidc-auth",
+ "axum-oidc-auth-postgres",
  "base64 0.23.1",
  "brotli",
  "dotenvy",

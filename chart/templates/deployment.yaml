@@ -66,6 +66,10 @@ spec:
             - name: T_REX_DB_PATH
               value: {{ printf "%s/t-rex.db" .Values.persistence.mountPath | quote }}
             {{- end }}
+            {{- if include "t-rex.sessionsInPostgres" . }}
+            - name: SESSION_STORE
+              value: postgres
+            {{- end }}
             {{- range $key := list "ISSUER" "CLIENT_ID" "CLIENT_SECRET" "COOKIE_SECRET" "APP_URL" }}
             - name: {{ $key }}
               valueFrom:

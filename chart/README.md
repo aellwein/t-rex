@@ -25,6 +25,9 @@ helm install t-rex oci://ghcr.io/aellwein/t-rex/t-rex --version 1.2.3 -f my-valu
 |                                                  |                | SQLite.                                          |
 | `database.password` / `database.existingSecret`  | empty          | Postgres password, from a value or from a secret |
 |                                                  |                | with the key `password`.                         |
+| `session.store`                                  | `cookie`       | `postgres` keeps the sessions in the database of |
+|                                                  |                | `database.url`, so a logout ends them on the     |
+|                                                  |                | server. Changing it signs everybody out once.    |
 | `persistence.size`,                              | `1Gi`, empty   | SQLite volume.                                   |
 | `persistence.storageClassName`                   |                |                                                  |
 | `httpRoute.enabled`, `httpRoute.parentRefs`,     | off            | Gateway API route to the app.                    |
