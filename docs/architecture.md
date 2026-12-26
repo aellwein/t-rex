@@ -38,7 +38,7 @@ browser ──► server ──► OIDC auth layer (session cookie)
 t-rex CLI ──► server ──► /api/v1/... with "Authorization: Bearer trx_..."
 ```
 
-Every route runs behind the OIDC authentication layer. The layer keeps the claims of the ID token in an encrypted session cookie, so the server stores nothing per session. Handlers ask for the current account through an extractor, so they never see a request without one.
+Every route runs behind the OIDC authentication layer. The layer keeps the claims of the ID token in an encrypted session cookie, so the server stores nothing per session, or in Postgres with [`SESSION_STORE=postgres`](configuration.md#sessions). Handlers ask for the current account through an extractor, so they never see a request without one.
 
 ## Authentication
 

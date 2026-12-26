@@ -2,6 +2,11 @@
 
 All notable changes to t-rex are listed here, newest first. Each release is also published on the [GitHub releases page](https://github.com/aellwein/t-rex/releases).
 
+## Unreleased
+
+- **Added:** browser sessions can be kept in Postgres: set `session.store: postgres` in the chart, or `SESSION_STORE=postgres`. A logout then ends the session on the server, and the provider can end sessions through `/auth/backchannel-logout`. It needs the Postgres database, and everybody signs in once more when it is switched on. The default stays the session cookie. See [configuration](docs/configuration.md#sessions).
+- **Changed:** the sign-in library `axum-oidc-auth` is updated from 2.0.0 to 2.1.0. Signing out at `/auth/logout` now takes only a `POST` from t-rex itself, so another site cannot sign a user out. A `GET`, such as a bookmark of that address, gets `405 Method Not Allowed`. The web app and the command line client do not use this address. Sessions stay valid.
+
 ## 1.1.0
 
 The sign-in library is `axum-oidc-auth` 2.0.0, the web app loads much faster, and the server image gets smaller.

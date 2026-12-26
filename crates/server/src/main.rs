@@ -5,16 +5,19 @@
 //! `docs/configuration.md` for all environment variables.
 
 #![forbid(unsafe_code)]
-use std::{env, time::Duration};
+use std::{env, sync::Arc, time::Duration};
 
 use anyhow::{Context, Result, anyhow};
 use axum::Router;
 #[cfg(feature = "embed")]
 use axum::routing::get;
 use axum_oidc_auth::{Host, OidcAuth, builder::LoginLayer};
+use axum_oidc_auth_postgres::PostgresSessionStore;
 use log::info;
 use tokio::net::TcpListener;
 use url::Url;
+
+use crate::config::{DatabaseConfig, SessionStoreKind};
 
 #[cfg(feature = "embed")]
 use embed::static_handler;
@@ -32,12 +35,14 @@ mod embed;
 mod entity;
 /// Schema migrations. They run on every start.
 mod migration;
+/// Browser sessions kept in Postgres.
+mod session;
 /// The queries against the database, one module per table.
 mod store;
 
 /// How long a browser sign-in lasts, counted from the sign-in. After that the user signs in again,
-/// which is silent as long as the provider session lasts. The session is a cookie that the server
-/// cannot revoke, so keep this short.
+/// which is silent as long as the provider session lasts. A session in a cookie cannot be revoked
+/// by the server, so keep this short.
 const SESSION_MAX_AGE: Duration = Duration::from_secs(12 * 60 * 60);
 
 /// Main entry point. Reads the local time zone, then starts the async runtime and runs the server.
@@ -63,6 +68,7 @@ fn oidc_auth(
     client_secret: &str,
     app_url: &str,
     cookie_secret: &str,
+    sessions: Option<Arc<PostgresSessionStore>>,
 ) -> Result<OidcAuth> {
     let url = Url::parse(app_url).with_context(|| {
         format!("APP_URL: '{app_url}' is not an address such as https://t-rex.example.com")
@@ -78,12 +84,20 @@ fn oidc_auth(
     let redirect = format!("{}/auth/callback", app_url.trim_end_matches('/'));
     OidcAuth::builder()
         .host(Host::builder(name).provider(issuer).login(|login| {
-            login
+            let login = login
                 .confidential_client(client_id, client_secret)
                 .redirect_uri(redirect)
                 .session_secret(cookie_secret)
-                .session(|session| session.max_age(SESSION_MAX_AGE))
-                .post_logout_redirect("/")
+                .post_logout_redirect("/");
+            match sessions {
+                // The idle timeout is the lifetime, so a session ends when a cookie would.
+                Some(store) => login.session_store(store, |session| {
+                    session
+                        .max_age(SESSION_MAX_AGE)
+                        .idle_timeout(SESSION_MAX_AGE)
+                }),
+                None => login.session(|session| session.max_age(SESSION_MAX_AGE)),
+            }
         }))
         .build()
         .map_err(|err| anyhow!("the sign-in settings are not valid: {err}"))
@@ -96,8 +110,16 @@ fn sign_in_layer(
     client_secret: &str,
     app_url: &str,
     cookie_secret: &str,
+    sessions: Option<Arc<PostgresSessionStore>>,
 ) -> Result<LoginLayer<api::IdClaims>> {
-    let auth = oidc_auth(issuer, client_id, client_secret, app_url, cookie_secret)?;
+    let auth = oidc_auth(
+        issuer,
+        client_id,
+        client_secret,
+        app_url,
+        cookie_secret,
+        sessions,
+    )?;
     Ok(auth.login_layer()?)
 }
 
@@ -124,6 +146,7 @@ pub(crate) fn test_login_layer() -> LoginLayer<api::IdClaims> {
         "secret",
         "http://localhost:8080",
         "0123456789abcdef0123456789abcdef",
+        None,
     )
     .expect("valid test settings")
 }
@@ -141,19 +164,34 @@ async fn run() -> Result<()> {
     let app_url = env::var("APP_URL").unwrap_or_else(|_| "http://localhost:8080".to_string());
     let cookie_secret = env::var("COOKIE_SECRET").expect("COOKIE_SECRET env variable");
 
+    // database: created on first start, migrated on every start
+    let database = config::database_config().map_err(anyhow::Error::msg)?;
+    let session_store =
+        config::session_store_from(env::var("SESSION_STORE").ok()).map_err(anyhow::Error::msg)?;
+    if session_store == SessionStoreKind::Postgres
+        && !matches!(database, DatabaseConfig::Postgres { .. })
+    {
+        return Err(anyhow!(
+            "SESSION_STORE=postgres needs a postgres:// address in DATABASE_URL"
+        ));
+    }
+    let conn = db::connect_config(&database).await?;
+    db::migrate(&conn).await?;
+    info!("database ready at {}", database.describe());
+
+    let sessions = match session_store {
+        SessionStoreKind::Cookie => None,
+        SessionStoreKind::Postgres => Some(session::postgres_store(&conn).await?),
+    };
     let login = sign_in_layer(
         &issuer,
         &client_id,
         &client_secret,
         &app_url,
         &cookie_secret,
+        sessions,
     )?;
 
-    // database: created on first start, migrated on every start
-    let database = config::database_config().map_err(anyhow::Error::msg)?;
-    let conn = db::connect_config(&database).await?;
-    db::migrate(&conn).await?;
-    info!("database ready at {}", database.describe());
     let state = api::AppState::new(conn);
 
     let app = app(state, login);
@@ -194,7 +232,8 @@ mod tests {
                 "id",
                 "s",
                 "http://localhost:8080",
-                SECRET
+                SECRET,
+                None
             )
             .is_ok()
         );
@@ -204,7 +243,8 @@ mod tests {
                 "id",
                 "s",
                 "https://t-rex.example.com/",
-                SECRET
+                SECRET,
+                None
             )
             .is_ok()
         );
@@ -218,6 +258,7 @@ mod tests {
             "s",
             "http://localhost:8080",
             "short",
+            None,
         )
         .unwrap_err();
         assert!(
@@ -234,7 +275,8 @@ mod tests {
                 "id",
                 "s",
                 "http://t-rex.example.com",
-                SECRET
+                SECRET,
+                None
             )
             .is_err()
         );
@@ -243,7 +285,7 @@ mod tests {
     #[test]
     fn an_address_that_is_not_a_url_is_refused_and_named() {
         for bad in ["t-rex.example.com", "", "https://", "not a url"] {
-            let error = oidc_auth("https://idp.example", "id", "s", bad, SECRET).unwrap_err();
+            let error = oidc_auth("https://idp.example", "id", "s", bad, SECRET, None).unwrap_err();
             assert!(error.to_string().contains("APP_URL"), "{bad:?}: {error}");
         }
     }
@@ -260,7 +302,7 @@ mod tests {
             "https://t-rex.example.com/",
         ] {
             assert!(
-                oidc_auth("https://idp.example", "id", "s", url, SECRET).is_ok(),
+                oidc_auth("https://idp.example", "id", "s", url, SECRET, None).is_ok(),
                 "{url}"
             );
         }
@@ -269,7 +311,7 @@ mod tests {
     #[test]
     fn an_address_without_a_host_is_refused_and_named() {
         for bad in ["mailto:someone@example.com", "data:text/plain,hello"] {
-            let error = oidc_auth("https://idp.example", "id", "s", bad, SECRET).unwrap_err();
+            let error = oidc_auth("https://idp.example", "id", "s", bad, SECRET, None).unwrap_err();
             assert_eq!(error.to_string(), format!("APP_URL: '{bad}' has no host"));
         }
     }

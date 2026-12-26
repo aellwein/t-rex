@@ -339,6 +339,25 @@ mod layer_tests {
         assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
     }
 
+    /// Another site must not be able to sign a user out with a link or a form.
+    #[tokio::test]
+    async fn only_a_post_of_this_site_signs_out() {
+        let app = Router::new().layer(layer());
+
+        let response = send(&app, Method::GET, "/auth/logout").await;
+        assert_eq!(response.status(), StatusCode::METHOD_NOT_ALLOWED);
+        assert_eq!(response.headers()[header::ALLOW], "POST");
+
+        let request = Request::builder()
+            .method(Method::POST)
+            .uri("/auth/logout")
+            .header("sec-fetch-site", "cross-site")
+            .body(Body::empty())
+            .unwrap();
+        let response = app.oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    }
+
     #[tokio::test]
     async fn a_route_without_the_auth_layer_gives_no_account() {
         let state = AppState::new(test_db().await);

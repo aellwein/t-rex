@@ -51,6 +51,26 @@ impl DatabaseConfig {
     }
 }
 
+/// Where the browser sessions are kept.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SessionStoreKind {
+    /// In the encrypted session cookie. The default.
+    Cookie,
+    /// In a table of the Postgres database; the cookie holds only an identifier.
+    Postgres,
+}
+
+/// Reads `SESSION_STORE`: `cookie` or `postgres`. Unset or empty means `cookie`.
+pub fn session_store_from(value: Option<String>) -> Result<SessionStoreKind, String> {
+    match value.as_deref().map(str::trim) {
+        None | Some("" | "cookie") => Ok(SessionStoreKind::Cookie),
+        Some("postgres") => Ok(SessionStoreKind::Postgres),
+        Some(other) => Err(format!(
+            "SESSION_STORE is 'cookie' or 'postgres', not '{other}'"
+        )),
+    }
+}
+
 /// Reads the database settings from the environment. See [`database_config_from`].
 pub fn database_config() -> Result<DatabaseConfig, String> {
     let home = env::var_os("HOME")
@@ -107,6 +127,19 @@ pub fn database_config_from(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sessions_are_in_the_cookie_unless_postgres_is_named() {
+        for value in [None, Some(""), Some("cookie")] {
+            let kind = session_store_from(value.map(String::from));
+            assert_eq!(kind, Ok(SessionStoreKind::Cookie), "{value:?}");
+        }
+        let kind = session_store_from(Some(" postgres ".into()));
+        assert_eq!(kind, Ok(SessionStoreKind::Postgres));
+        for value in ["memory", "Postgres", "sqlite"] {
+            assert!(session_store_from(Some(value.into())).is_err(), "{value}");
+        }
+    }
     use std::path::Path;
 
     #[test]

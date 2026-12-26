@@ -35,6 +35,13 @@ database:
   # Postgres password, used when `url` is set and `existingSecret` is empty.
   password: ""
 
+session:
+  # Where the browser sessions are kept.
+  # cookie: in the encrypted session cookie, the server stores nothing.
+  # postgres: in a table of the database of database.url, which has to be set. A logout then ends
+  # the session on the server too. Changing the value signs everybody out once.
+  store: cookie
+
 persistence:
   # SQLite mode only: the volume that holds the database file.
   size: 1Gi

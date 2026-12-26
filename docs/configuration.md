@@ -25,6 +25,7 @@ The server reads its settings from environment variables. A `.env` file in the w
 |                     |          |                         | server refuses that.                                      |
 | `T_REX_DB_PATH`     | no       | `~/.t-rex/t-rex.db`     | SQLite file, used when `DATABASE_URL` is not set. The     |
 |                     |          |                         | folder is created on first start.                         |
+| `SESSION_STORE`     | no       | `cookie`                | `cookie` or `postgres`, see [Sessions](#sessions).        |
 | `RUST_LOG`          | no       |                         | Log level, for example `info` or `debug`.                 |
 
 The server listens on `0.0.0.0:8080`. Put a reverse proxy or an ingress in front of it for TLS.
@@ -39,6 +40,21 @@ The server will not start without the OIDC settings. It contacts `ISSUER` when a
 Changing from one database to the other is not automatic: the data stays in the database it was written to.
 
 Migrations run automatically on every start and are tracked in the `seaql_migrations` table.
+
+## Sessions
+
+A browser sign-in lasts 12 hours. `SESSION_STORE` says where the session is kept:
+
+- **`cookie`** (the default): in the encrypted session cookie. The server stores nothing, and cannot end a session before its time.
+- **`postgres`**: in the table `axum_oidc_auth_sessions` of the database of `DATABASE_URL`, which has to be Postgres. The cookie holds only an identifier. The server makes the table at start and removes expired rows.
+
+With `postgres`:
+
+- A logout deletes the session, so a copy of the cookie is useless.
+- The provider can end sessions: register `APP_URL` plus `/auth/backchannel-logout` as the back-channel logout URI of the client.
+- The server keeps the tokens of the provider, encrypted with a key from `COOKIE_SECRET`, and renews them if the provider issued a refresh token. A session then ends earlier than 12 hours if the provider refuses the renewal, for example because its own session has ended.
+
+Changing the value signs everybody out once. The command line client is not affected.
 
 ## Build
 
