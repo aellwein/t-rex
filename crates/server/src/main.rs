@@ -14,6 +14,7 @@ use axum::routing::get;
 use axum_oidc_auth::{Host, OidcAuth, builder::LoginLayer};
 use axum_oidc_auth_postgres::PostgresSessionStore;
 use log::info;
+use sea_orm::DatabaseConnection;
 use tokio::net::TcpListener;
 use url::Url;
 
@@ -151,6 +152,31 @@ pub(crate) fn test_login_layer() -> LoginLayer<api::IdClaims> {
     .expect("valid test settings")
 }
 
+/// Opens the database, which is created on the first start and migrated on every start, and the
+/// session store if the sessions are not kept in the cookie. Postgres sessions need a Postgres
+/// database, which is checked before anything is opened.
+async fn open_storage(
+    database: &DatabaseConfig,
+    session_store: SessionStoreKind,
+) -> Result<(DatabaseConnection, Option<Arc<PostgresSessionStore>>)> {
+    if session_store == SessionStoreKind::Postgres
+        && !matches!(database, DatabaseConfig::Postgres { .. })
+    {
+        return Err(anyhow!(
+            "SESSION_STORE=postgres needs a postgres:// address in DATABASE_URL"
+        ));
+    }
+    let conn = db::connect_config(database).await?;
+    db::migrate(&conn).await?;
+    info!("database ready at {}", database.describe());
+
+    let sessions = match session_store {
+        SessionStoreKind::Cookie => None,
+        SessionStoreKind::Postgres => Some(session::postgres_store(&conn).await?),
+    };
+    Ok((conn, sessions))
+}
+
 /// Sets up and runs the server.
 async fn run() -> Result<()> {
     dotenvy::dotenv().ok();
@@ -164,25 +190,11 @@ async fn run() -> Result<()> {
     let app_url = env::var("APP_URL").unwrap_or_else(|_| "http://localhost:8080".to_string());
     let cookie_secret = env::var("COOKIE_SECRET").expect("COOKIE_SECRET env variable");
 
-    // database: created on first start, migrated on every start
     let database = config::database_config().map_err(anyhow::Error::msg)?;
     let session_store =
         config::session_store_from(env::var("SESSION_STORE").ok()).map_err(anyhow::Error::msg)?;
-    if session_store == SessionStoreKind::Postgres
-        && !matches!(database, DatabaseConfig::Postgres { .. })
-    {
-        return Err(anyhow!(
-            "SESSION_STORE=postgres needs a postgres:// address in DATABASE_URL"
-        ));
-    }
-    let conn = db::connect_config(&database).await?;
-    db::migrate(&conn).await?;
-    info!("database ready at {}", database.describe());
+    let (conn, sessions) = open_storage(&database, session_store).await?;
 
-    let sessions = match session_store {
-        SessionStoreKind::Cookie => None,
-        SessionStoreKind::Postgres => Some(session::postgres_store(&conn).await?),
-    };
     let login = sign_in_layer(
         &issuer,
         &client_id,
@@ -223,6 +235,67 @@ mod tests {
     use super::*;
 
     const SECRET: &str = "0123456789abcdef0123456789abcdef";
+
+    #[tokio::test]
+    async fn sessions_in_the_cookie_need_no_store() {
+        let dir = env::temp_dir().join(format!("t-rex-cookie-sessions-{}", std::process::id()));
+        let database = DatabaseConfig::Sqlite(dir.join("t-rex.db"));
+
+        let (conn, sessions) = open_storage(&database, SessionStoreKind::Cookie)
+            .await
+            .unwrap();
+
+        assert!(sessions.is_none());
+        drop(conn);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[tokio::test]
+    async fn postgres_sessions_are_refused_without_a_postgres_database() {
+        let database = DatabaseConfig::Sqlite("never-created.db".into());
+
+        let error = open_storage(&database, SessionStoreKind::Postgres)
+            .await
+            .unwrap_err();
+
+        assert!(error.to_string().contains("SESSION_STORE"), "{error}");
+    }
+
+    /// Runs against the Postgres in `TEST_POSTGRES_URL`. Run with `cargo test -- --ignored`.
+    #[tokio::test]
+    #[ignore]
+    async fn the_sign_in_works_with_postgres_sessions() {
+        let url = env::var("TEST_POSTGRES_URL").expect("TEST_POSTGRES_URL is set");
+        let mut url = Url::parse(&url).unwrap();
+        let password = url.password().map(String::from);
+        url.set_password(None).unwrap();
+        let database = DatabaseConfig::Postgres { url, password };
+
+        let (_, sessions) = open_storage(&database, SessionStoreKind::Postgres)
+            .await
+            .unwrap();
+        let login = sign_in_layer(
+            "https://idp.example",
+            "t-rex",
+            "secret",
+            "http://localhost:8080",
+            SECRET,
+            sessions,
+        )
+        .unwrap();
+
+        // Only a sign-in kept in a store has a back-channel logout, which refuses this request.
+        let response = Router::new()
+            .layer(login)
+            .oneshot(
+                Request::post("/auth/backchannel-logout")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    }
 
     #[test]
     fn a_secret_of_32_bytes_and_a_loopback_address_are_accepted() {

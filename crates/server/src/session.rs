@@ -25,12 +25,35 @@ pub async fn postgres_store(conn: &DatabaseConnection) -> Result<Arc<PostgresSes
         let mut interval = tokio::time::interval(SWEEP_EVERY);
         loop {
             interval.tick().await;
-            if let Err(error) = sweeper.delete_expired().await {
-                warn!("cannot remove expired sessions: {error}");
-            }
+            remove_expired(&sweeper).await;
         }
     });
     Ok(Arc::new(store))
+}
+
+/// Removes the rows of expired sessions. A failure is only logged: the next run tries again.
+async fn remove_expired(store: &PostgresSessionStore) {
+    if let Err(error) = store.delete_expired().await {
+        warn!("cannot remove expired sessions: {error}");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use axum_oidc_auth_postgres::sqlx::postgres::PgPoolOptions;
+
+    use super::*;
+
+    #[tokio::test]
+    async fn a_database_that_is_away_does_not_stop_the_sweeper() {
+        // Nothing listens on port 1.
+        let pool = PgPoolOptions::new()
+            .acquire_timeout(Duration::from_millis(200))
+            .connect_lazy("postgres://t_rex@127.0.0.1:1/t_rex")
+            .unwrap();
+
+        remove_expired(&PostgresSessionStore::new(pool)).await;
+    }
 }
 
 #[cfg(test)]
