@@ -19,15 +19,15 @@ annotations:
   artifacthub.io/maintainers: |
     - name: Alex Ellwein
       email: alex.ellwein@gmail.com
-  artifacthub.io/containsSecurityUpdates: "true"
+  artifacthub.io/containsSecurityUpdates: "false"
   # kinds: added, changed, deprecated, removed, fixed, security.
   artifacthub.io/changes: |
-    - kind: added
-      description: "Browser sessions can be kept in Postgres with session.store: postgres. The default stays the session cookie."
-    - kind: security
-      description: "Only a POST from t-rex itself signs out, so another site cannot sign a user out."
     - kind: changed
-      description: "Sign-in uses axum-oidc-auth 2.1.0, and dependencies are updated."
+      description: "Sign-in uses axum-oidc-auth 3.0.0, and dependencies are updated."
+    - kind: changed
+      description: "The page of a failed sign-in gives fewer details. The reason is in the server log."
+    - kind: fixed
+      description: "A sign-in no longer fails while the provider's signing keys are being downloaded."
   artifacthub.io/signKey: |
     fingerprint: "FA1F0CE58313D2638809BD05D51650A7D1BE5944"
     url: https://gist.githubusercontent.com/aellwein/112e7c157c4f60165b62602b2b62c2d7/raw/491cc2925f43ddb015d63c95f5ea2bca1f281c8c/pubkey.asc
