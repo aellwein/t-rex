@@ -2,6 +2,12 @@
 
 All notable changes to t-rex are listed here, newest first. Each release is also published on the [GitHub releases page](https://github.com/aellwein/t-rex/releases).
 
+## Unreleased
+
+- **Changed:** the sign-in library `axum-oidc-auth` is updated from 2.1.0 to 3.0.0, and `tokio` and `thiserror` are updated with it. The settings of the server do not change, and nobody has to sign in again.
+- **Changed:** the page of a failed sign-in no longer says why in detail. The reason is in the log of the server, as a warning.
+- **Fixed:** a sign-in that arrives while the signing keys of the provider are being downloaded waits for them instead of being refused.
+
 ## 1.1.1
 
 The browser sessions can be kept in Postgres, and another site can no longer sign a user out.
