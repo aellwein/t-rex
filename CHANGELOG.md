@@ -2,9 +2,15 @@
 
 All notable changes to t-rex are listed here, newest first. Each release is also published on the [GitHub releases page](https://github.com/aellwein/t-rex/releases).
 
-## Unreleased
+## 1.1.2
 
-- **Changed:** the sign-in library `axum-oidc-auth` is updated from 2.1.0 to 3.0.0, and `tokio` and `thiserror` are updated with it. The settings of the server do not change, and nobody has to sign in again.
+A maintenance release: the sign-in library is `axum-oidc-auth` 3.0.0, and dependencies are updated.
+
+**Before you upgrade:**
+
+- **Nothing needs to change.** There is no database migration, the settings and the REST API are the same, the command line client does not have to be updated, and nobody has to sign in again.
+
+- **Changed:** the sign-in library `axum-oidc-auth` is updated from 2.1.0 to 3.0.0. `tokio`, `async-trait`, `flate2` and other dependencies are updated.
 - **Changed:** the page of a failed sign-in no longer says why in detail. The reason is in the log of the server, as a warning.
 - **Fixed:** a sign-in that arrives while the signing keys of the provider are being downloaded waits for them instead of being refused.
 
