@@ -14,8 +14,8 @@ anyhow = "=1.0.105"
 pretty_env_logger = "=0.6.0"
 log = "=0.4.35"
 dotenvy = "=0.15.7"
-axum-oidc-auth = { version = "=3.0.0", features = ["sessions"] }
-axum-oidc-auth-postgres = "=3.0.0"
+axum-oidc-auth = { version = "=3.0.1", features = ["sessions"] }
+axum-oidc-auth-postgres = "=3.0.1"
 axum = { version = "=0.8.9", default-features = false, features = [
     "query",
     "json",
@@ -25,7 +25,7 @@ axum = { version = "=0.8.9", default-features = false, features = [
 ] }
 async-trait = "=0.1.95"
 time = { version = "=0.3.55", features = ["local-offset", "serde", "macros", "formatting", "parsing"] }
-reqwest = "=0.13.5"
+reqwest = "=0.13.6"
 ical = "=0.11.0"
 sea-orm = { version = "=2.0.4", default-features = false, features = ["sqlx-sqlite", "sqlx-postgres", "runtime-tokio-rustls", "macros"] }
 url = "=2.5.9"
