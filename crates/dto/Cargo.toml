@@ -9,4 +9,4 @@ time = { version = "=0.3.55", features = ["serde", "macros", "formatting", "pars
 serde = { version = "=1.0.230", features = ["derive"] }
 
 [dev-dependencies]
-serde_json = "=1.0.157"
+serde_json = "=1.0.158"
