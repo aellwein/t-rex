@@ -37,7 +37,7 @@ rand = "=0.10.5"
 
 [dev-dependencies]
 tower = { version = "=0.5.3", features = ["util"] }
-serde_json = "=1.0.157"
+serde_json = "=1.0.158"
 
 [build-dependencies]
 vergen-gitcl = { version = "=10.2.1" }
