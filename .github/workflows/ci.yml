@@ -53,7 +53,7 @@ jobs:
       # The server build runs `dx bundle` to embed the web app, so the Dioxus CLI must be on the PATH.
       # cargo-llvm-cov runs the tests with coverage in the same job.
       - name: Install Dioxus CLI and cargo-llvm-cov
-        uses: taiki-e/install-action@2e53f2042a857e0917426871cbe3f2a9280eba17 # v2.91.14
+        uses: taiki-e/install-action@3e258e9f8bebcb4a8b78db183a4c155b8469827b # v2.91.15
         with:
           tool: dioxus-cli@0.7.12,cargo-llvm-cov
 
@@ -139,7 +139,7 @@ jobs:
           toolchain: nightly-2026-12-31
 
       - name: Install cargo-fuzz
-        uses: taiki-e/install-action@2e53f2042a857e0917426871cbe3f2a9280eba17 # v2.91.14
+        uses: taiki-e/install-action@3e258e9f8bebcb4a8b78db183a4c155b8469827b # v2.91.15
         with:
           tool: cargo-fuzz
 
