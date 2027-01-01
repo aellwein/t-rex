@@ -23,7 +23,7 @@ axum = { version = "=0.8.9", default-features = false, features = [
     "http2",
     "original-uri",
 ] }
-async-trait = "=0.1.95"
+async-trait = "=0.1.96"
 time = { version = "=0.3.55", features = ["local-offset", "serde", "macros", "formatting", "parsing"] }
 reqwest = "=0.13.6"
 ical = "=0.11.0"
