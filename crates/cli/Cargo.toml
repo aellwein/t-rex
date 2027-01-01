@@ -8,7 +8,7 @@ name = "t-rex"
 path = "src/main.rs"
 
 [dependencies]
-anyhow = "=1.0.105"
+anyhow = "=1.0.106"
 time = { version = "=0.3.55", features = ["local-offset", "macros", "formatting", "parsing"] }
 clap = { version = "=4.6.10", features = ["derive", "env"] }
 clap_complete = { version = "=4.6.12", features = ["unstable-dynamic"] }

@@ -10,7 +10,7 @@ mime_guess = { version = "=2.0.5", optional = true }
 brotli = { version = "=9.1.6", optional = true }
 flate2 = { version = "=1.2.0", optional = true }
 tokio = { version = "=1.55.1", features = ["full"] }
-anyhow = "=1.0.105"
+anyhow = "=1.0.106"
 pretty_env_logger = "=0.6.0"
 log = "=0.4.35"
 dotenvy = "=0.15.7"
